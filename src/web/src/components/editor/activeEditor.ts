@@ -43,3 +43,14 @@ export function getMilkdown(): Editor | null {
 export function getCm6(): EditorView | null {
   return active?.kind === "cm6" ? active.view : null;
 }
+
+let programmaticScrollUntil = 0;
+
+/** 标记即将执行程序化聚焦与滚动（搜索跳转、视图切换、大纲跳转），放行后续聚焦滚动。 */
+export function allowProgrammaticFocusScroll(ms = 350) {
+  programmaticScrollUntil = Math.max(programmaticScrollUntil, performance.now() + ms);
+}
+
+export function isProgrammaticFocusScrollAllowed(): boolean {
+  return performance.now() < programmaticScrollUntil;
+}

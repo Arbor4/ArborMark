@@ -305,7 +305,6 @@ export default function App() {
     };
     const onMouseLeave = () => {
       document.body.style.cursor = "default";
-      window.getSelection()?.removeAllRanges();
     };
     const onMouseEnter = () => {
       document.body.style.cursor = "";

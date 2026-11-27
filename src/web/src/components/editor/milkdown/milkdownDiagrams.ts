@@ -18,6 +18,10 @@ import { createZoomButton } from "../imageSrc";
 let diagramUid = 0;
 let lastThemeKey = "";
 
+export function resetMermaidTheme() {
+  lastThemeKey = "";
+}
+
 function cssVar(name: string, fallback: string): string {
   const v = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
   return v || fallback;

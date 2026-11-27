@@ -14,6 +14,7 @@ import type { Node as ProseNode } from "@milkdown/prose/model";
 import { EditorView } from "@codemirror/view";
 import type { EditorView as CmView } from "@codemirror/view";
 import { useWorkspace } from "@/stores/workspace";
+import { allowProgrammaticFocusScroll } from "./activeEditor";
 
 export interface ViewAnchor {
   line: number;
@@ -254,6 +255,7 @@ export function applyToMilkdown(editor: Editor, src: string) {
       const doScroll = () => {
         const dom = view.nodeDOM(pos);
         // preventScroll：避免浏览器焦点滚动把容器重置回顶部
+        allowProgrammaticFocusScroll(400);
         view.dom.focus({ preventScroll: true });
         if (dom instanceof HTMLElement) dom.scrollIntoView({ block: "center" });
       };

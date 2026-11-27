@@ -4,7 +4,7 @@
 import { TextSelection } from "@milkdown/prose/state";
 import type { Node as ProseNode } from "@milkdown/prose/model";
 import { editorViewCtx, serializerCtx } from "@milkdown/core";
-import { getMilkdown, getCm6 } from "./activeEditor";
+import { getMilkdown, getCm6, allowProgrammaticFocusScroll } from "./activeEditor";
 import { editorJumpTo } from "./codemirror/EditorHost";
 import { flashNodeAfterScroll, findNodeDOM } from "./milkdown/milkdownFlash";
 import { computeBlockStartLines } from "./editorViewSync";
@@ -103,6 +103,7 @@ export async function jumpToMatch(m: MatchLocation) {
     const to = Math.min(from + len, pos + 1 + block.content.size);
     view.dispatch(view.state.tr.setSelection(TextSelection.create(doc, from, to)));
     const dom = view.nodeDOM(pos);
+    allowProgrammaticFocusScroll(600);
     view.dom.focus({ preventScroll: true });
     if (dom instanceof HTMLElement) dom.scrollIntoView({ block: "center", behavior: "smooth" });
     flashNodeAfterScroll(view, pos, block.nodeSize);
@@ -165,6 +166,7 @@ export function jumpToHeading(line: number, text: string, level: number, occurre
         const host = document.querySelector<HTMLElement>(".am-milkdown-host");
         const scroller = host?.parentElement;
 
+        allowProgrammaticFocusScroll(600);
         if (scroller && headingEl) {
           const scrollerRect = scroller.getBoundingClientRect();
           const headingRect = headingEl.getBoundingClientRect();

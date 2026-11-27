@@ -20,7 +20,7 @@ import { diagram, mermaidConfigCtx } from "@milkdown/plugin-diagram";
 import { nord } from "@milkdown/theme-nord";
 import { replaceAll, $prose } from "@milkdown/utils";
 import { Plugin, TextSelection } from "@milkdown/prose/state";
-import { mermaidNodeView } from "./milkdownDiagrams";
+import { mermaidNodeView, resetMermaidTheme } from "./milkdownDiagrams";
 import { flowSequencePlugins } from "./milkdownFlowSequence";
 import { tocPlugin } from "./milkdownToc";
 import { emojiPlugin } from "./milkdownEmoji";
@@ -41,7 +41,7 @@ import { taskListNodeView } from "./milkdownTaskList";
 import { useWorkspace } from "@/stores/workspace";
 import { useUi, EDITOR_WIDTHS } from "@/stores/ui";
 import { t } from "@/bridge/i18n";
-import { setActiveEditor, onUserEdit } from "../activeEditor";
+import { setActiveEditor, onUserEdit, isProgrammaticFocusScrollAllowed } from "../activeEditor";
 import "@milkdown/theme-nord/style.css";
 import "katex/dist/katex.min.css";
 
@@ -224,6 +224,7 @@ export function MilkdownEditor() {
   const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingMarkdownRef = useRef<string | null>(null);
   const isComposingRef = useRef(false);
+  const suppressTypewriterUntilRef = useRef(0);
 
   // 立即将挂起的 Markdown 序列化写入全局 Workspace，保证保存、失焦、切换时零数据丢失
   const currentBullet = (): BulletMarker => {
@@ -305,6 +306,7 @@ export function MilkdownEditor() {
           securityLevel: "loose",
           theme: "default",
         });
+        resetMermaidTheme();
         // GFM 序列化规范（严格对齐 Typora / VS Code / Obsidian）：
         // 1. 关闭 singleTilde（把 ~ 留给下标）
         // 2. 表格管道对齐（tablePipeAlign）
@@ -630,7 +632,7 @@ export function MilkdownEditor() {
     const scroller = host?.parentElement;
     if (!host || !scroller) return;
     const centerCaret = () => {
-      if (loadingRef.current) return;
+      if (loadingRef.current || performance.now() < suppressTypewriterUntilRef.current) return;
       const ed = editorRef.current;
       if (!ed) return;
       ed.action((ctx) => {
@@ -646,14 +648,143 @@ export function MilkdownEditor() {
       });
     };
     const onSelection = () => requestAnimationFrame(centerCaret);
+    const onTypewriterInput = () => {
+      suppressTypewriterUntilRef.current = 0;
+      onSelection();
+    };
     document.addEventListener("selectionchange", onSelection);
-    host.addEventListener("input", onSelection, true);
+    host.addEventListener("input", onTypewriterInput, true);
     requestAnimationFrame(centerCaret);
     return () => {
       document.removeEventListener("selectionchange", onSelection);
-      host.removeEventListener("input", onSelection, true);
+      host.removeEventListener("input", onTypewriterInput, true);
     };
   }, [typewriterMode]);
+
+  /* 防止窗口失焦重激活（Alt+Tab / Windows 拖动窗口）或非点击聚焦（Tab 切回）时，
+     浏览器将 contenteditable 滚回屏外的旧光标或选区所在标题 */
+  useEffect(() => {
+    const host = containerRef.current;
+    const scroller = host?.parentElement;
+    if (!host || !scroller) return;
+
+    let savedScrollTop = scroller.scrollTop;
+    let lastHostPointerAt = 0;
+    let suppressRecordUntil = 0;
+    let restoreCancelAt = 0;
+    let rafId = 0;
+    let timerId: ReturnType<typeof setTimeout> | null = null;
+    let userInputAbort = false;
+
+    const cancelPendingRestore = () => {
+      userInputAbort = true;
+      restoreCancelAt = 0;
+      suppressRecordUntil = 0;
+      if (rafId) {
+        cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+      if (timerId) {
+        clearTimeout(timerId);
+        timerId = null;
+      }
+    };
+
+    const onPointerDown = (e: PointerEvent) => {
+      if (host.contains(e.target as Node)) {
+        lastHostPointerAt = performance.now();
+      }
+      cancelPendingRestore();
+    };
+
+    const onWheel = () => {
+      cancelPendingRestore();
+    };
+
+    const onKeyDown = () => {
+      cancelPendingRestore();
+    };
+
+    const onScroll = () => {
+      if (performance.now() < suppressRecordUntil) return;
+      savedScrollTop = scroller.scrollTop;
+    };
+
+    const saveBeforeBlur = () => {
+      if (performance.now() >= suppressRecordUntil) {
+        savedScrollTop = scroller.scrollTop;
+      }
+    };
+
+    const preserveScrollOnFocus = (e: Event) => {
+      if (isProgrammaticFocusScrollAllowed()) {
+        cancelPendingRestore();
+        return;
+      }
+      const isWinFocus = e.target === window;
+      const target = e.target as Node | null;
+      const inHost = isWinFocus
+        ? host.contains(document.activeElement)
+        : !!target && host.contains(target);
+      if (!inHost) return;
+      if (performance.now() - lastHostPointerAt < 250) return;
+      const active = document.activeElement;
+      if (
+        active instanceof HTMLInputElement ||
+        active instanceof HTMLTextAreaElement ||
+        active instanceof HTMLSelectElement
+      ) {
+        return;
+      }
+
+      const targetTop = savedScrollTop;
+      userInputAbort = false;
+      suppressRecordUntil = performance.now() + 140;
+      restoreCancelAt = performance.now() + 100;
+      suppressTypewriterUntilRef.current = performance.now() + 160;
+
+      const applyRestore = () => {
+        if (userInputAbort || performance.now() > restoreCancelAt) return;
+        if (Math.abs(scroller.scrollTop - targetTop) > 1) {
+          scroller.scrollTop = targetTop;
+        }
+      };
+
+      applyRestore();
+      if (rafId) cancelAnimationFrame(rafId);
+      rafId = requestAnimationFrame(() => {
+        rafId = 0;
+        applyRestore();
+      });
+      if (timerId) clearTimeout(timerId);
+      // 覆盖 prosemirror-view handlers.focus 中 20ms 延迟触发的 selectionToDOM(view)
+      timerId = setTimeout(() => {
+        timerId = null;
+        applyRestore();
+      }, 35);
+    };
+
+    scroller.addEventListener("pointerdown", onPointerDown, true);
+    scroller.addEventListener("wheel", onWheel, { passive: true, capture: true });
+    scroller.addEventListener("scroll", onScroll, { passive: true });
+    host.addEventListener("keydown", onKeyDown, true);
+    host.addEventListener("focusin", preserveScrollOnFocus, true);
+    host.addEventListener("focusout", saveBeforeBlur, true);
+    window.addEventListener("blur", saveBeforeBlur);
+    window.addEventListener("focus", preserveScrollOnFocus);
+
+    return () => {
+      cancelPendingRestore();
+      scroller.removeEventListener("pointerdown", onPointerDown, true);
+      scroller.removeEventListener("wheel", onWheel, true);
+      scroller.removeEventListener("scroll", onScroll);
+      host.removeEventListener("keydown", onKeyDown, true);
+      host.removeEventListener("focusin", preserveScrollOnFocus, true);
+      host.removeEventListener("focusout", saveBeforeBlur, true);
+      window.removeEventListener("blur", saveBeforeBlur);
+      window.removeEventListener("focus", preserveScrollOnFocus);
+    };
+  }, []);
 
   /* 粘贴 / 拖拽图片：按「插入与路径」偏好落盘或 data URI 插入 */
   useEffect(() => {

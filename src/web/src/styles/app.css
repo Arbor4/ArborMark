@@ -188,12 +188,20 @@ select:focus-visible {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *:not(.cm-cursorLayer):not(.cm-cursor),
-  *::before,
-  *::after {
+  *:not(.cm-cursorLayer):not(.cm-cursor):not(svg):not(svg *),
+  *:not(svg):not(svg *)::before,
+  *:not(svg):not(svg *)::after {
     animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
+    transition-duration: 0s !important;
   }
+}
+
+/* Mermaid v11 renders HTML labels inside <foreignObject> in an offscreen body SVG
+ * and immediately shrinks them before measuring getBBox(); any CSS transition delays
+ * layout convergence and explodes viewBox / Dagre bounds. */
+svg foreignObject,
+svg foreignObject * {
+  transition: none !important;
 }
 
 /* ── 玻璃表面（主题开启 --am-glass-blur 时生效） ─────────────────────────── */
