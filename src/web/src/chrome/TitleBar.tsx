@@ -7,7 +7,8 @@
  * openPath 约定：[0] = 顶层菜单索引；[k>=1] = 第 k-1 层面板中高亮的条目索引。
  * 某条目是子菜单且被高亮时，其子面板立即渲染（子面板自己的高亮位是 openPath[k+1]）。
  */
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { Check, ChevronRight } from "lucide-react";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import { isTauri } from "@/bridge/ipc";
@@ -30,6 +31,19 @@ export function useCustomTitlebar(): boolean {
 }
 
 type OpenPath = number[];
+type AnchorRect = { left: number; top: number; right: number; bottom: number };
+
+function toAnchorRect(el: HTMLElement | null | undefined): AnchorRect | null {
+  if (!el) return null;
+  const r = el.getBoundingClientRect();
+  return { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+}
+
+function sameAnchorRect(a: AnchorRect | null, b: AnchorRect | null): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return a.left === b.left && a.top === b.top && a.right === b.right && a.bottom === b.bottom;
+}
 
 /** 沿 openPath 走到第 idxBase 层面板的条目列表；路径无效时返回 null。 */
 function panelItems(tree: MenuNode[], openPath: OpenPath, idxBase: number): MenuNode[] | null {
@@ -68,7 +82,7 @@ function MenuRow({
   const hasSub = node.type === "sub" && (node.items?.length ?? 0) > 0;
   const disabled = node.enabled === false;
   return (
-    <div className="relative" onMouseEnter={onHover}>
+    <div onMouseEnter={onHover}>
       <button
         type="button"
         disabled={disabled}
@@ -76,7 +90,7 @@ function MenuRow({
           e.stopPropagation();
           if (!disabled && !hasSub) onExec();
         }}
-        className={`flex w-full items-center gap-2 rounded px-2 py-[4px] text-left text-[12.5px] ${
+        className={`flex w-full items-center gap-2 rounded px-2 py-[3px] text-left text-[12px] leading-[1.35] ${
           disabled
             ? "cursor-default text-ink-muted opacity-60"
             : highlighted
@@ -85,7 +99,7 @@ function MenuRow({
         }`}
       >
         <span className="flex w-4 shrink-0 items-center justify-center">
-          {node.type === "check" && node.checked ? <Check size={13} /> : null}
+          {node.type === "check" && node.checked ? <Check size={12.5} /> : null}
         </span>
         <span className="min-w-0 flex-1 truncate">{node.label}</span>
         {node.accel && !hasSub ? (
@@ -100,67 +114,145 @@ function MenuRow({
 function MenuPanel({
   items,
   idxBase,
+  anchorRect,
   openPath,
   setOpenPath,
   onExec,
 }: {
   items: MenuNode[];
   idxBase: number;
+  anchorRect: AnchorRect | null;
   openPath: OpenPath;
   setOpenPath: (p: OpenPath) => void;
   onExec: () => void;
 }) {
   const ref = useRef<HTMLDivElement>(null);
-  const [flip, setFlip] = useState(false);
+  const rowRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const [pos, setPos] = useState<{ left: number; top: number; maxHeight: number }>({
+    left: anchorRect ? (idxBase === 1 ? anchorRect.left : anchorRect.right - 2) : 0,
+    top: anchorRect ? (idxBase === 1 ? anchorRect.bottom : anchorRect.top - 2) : 0,
+    maxHeight: Math.max(120, window.innerHeight - 40),
+  });
+  const [subAnchorRect, setSubAnchorRect] = useState<AnchorRect | null>(null);
+  const [scrollTick, setScrollTick] = useState(0);
+  const [resizeTick, setResizeTick] = useState(0);
   const activeIndex = openPath[idxBase];
+  const anchorL = anchorRect?.left ?? 0;
+  const anchorT = anchorRect?.top ?? 0;
+  const anchorR = anchorRect?.right ?? 0;
+  const anchorB = anchorRect?.bottom ?? 0;
+  const hasAnchor = anchorRect !== null;
 
-  // 靠近屏幕右缘时子菜单向左弹出
   useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    if (el.getBoundingClientRect().right > window.innerWidth - 4) setFlip(true);
+    const onResize = () => setResizeTick((n) => n + 1);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
   }, []);
 
-  return (
-    <div
-      ref={ref}
-      className={`absolute ${idxBase === 1 ? "top-full left-0" : flip ? "right-full -top-1" : "left-full -top-1"} z-50 min-w-[230px] rounded-md border border-line bg-elevated py-1 shadow-menu`}
-    >
-      {items.map((node, i) => {
-        if (node.type === "sep") {
-          return <div key={i} className="mx-2 my-1 h-px bg-line" />;
-        }
-        const hasSub = node.type === "sub" && (node.items?.length ?? 0) > 0;
-        const highlighted = activeIndex === i;
-        return (
-          <div key={i}>
-            <MenuRow
-              node={node}
-              highlighted={highlighted}
-              onHover={() => {
-                const p = openPath.slice(0, idxBase);
-                p[idxBase] = i;
-                p.length = idxBase + 1;
-                setOpenPath(p);
+  // 按锚点与视口尺寸计算位置，并在窗口过矮时向上贴合或启用面板内部滚动
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || !hasAnchor) return;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const margin = 8;
+    const width = el.offsetWidth || 224;
+    // 以内容自然高度为准（避免受上一次 maxHeight 限制而低估）
+    const naturalHeight = Math.max(el.scrollHeight + 2, 40);
+
+    let left = idxBase === 1 ? anchorL : anchorR - 2;
+    if (idxBase > 1 && left + width > vw - margin) {
+      left = Math.max(margin, anchorL - width + 2);
+    } else if (left + width > vw - margin) {
+      left = Math.max(margin, vw - width - margin);
+    }
+
+    let top = idxBase === 1 ? anchorB + 1 : anchorT - 2;
+    if (idxBase > 1 && top + naturalHeight > vh - margin) {
+      top = Math.max(margin, vh - naturalHeight - margin);
+    }
+    const maxHeight = Math.max(120, vh - top - margin);
+    setPos((prev) =>
+      prev.left === left && prev.top === top && prev.maxHeight === maxHeight
+        ? prev
+        : { left, top, maxHeight },
+    );
+  }, [hasAnchor, anchorL, anchorT, anchorR, anchorB, items, idxBase, resizeTick]);
+
+  // 键盘或悬停切换高亮项时，保证行可见并同步下一级子菜单锚点矩形
+  useLayoutEffect(() => {
+    if (activeIndex === undefined) {
+      setSubAnchorRect((prev) => (prev === null ? prev : null));
+      return;
+    }
+    const rowEl = rowRefs.current[activeIndex];
+    if (!rowEl) {
+      setSubAnchorRect((prev) => (prev === null ? prev : null));
+      return;
+    }
+    rowEl.scrollIntoView({ block: "nearest" });
+    const node = items[activeIndex];
+    const hasSub = node?.type === "sub" && (node.items?.length ?? 0) > 0;
+    const nextRect = hasSub ? toAnchorRect(rowEl) : null;
+    setSubAnchorRect((prev) => (sameAnchorRect(prev, nextRect) ? prev : nextRect));
+  }, [activeIndex, items, pos, scrollTick]);
+
+  if (!anchorRect) return null;
+
+  return createPortal(
+    <>
+      <div
+        ref={ref}
+        data-am-title-menu="true"
+        onScroll={() => setScrollTick((n) => n + 1)}
+        style={{ left: pos.left, top: pos.top, maxHeight: pos.maxHeight }}
+        className="fixed z-[9050] min-w-[224px] overflow-y-auto rounded-md border border-line bg-elevated py-0.5 shadow-menu"
+      >
+        {items.map((node, i) => {
+          if (node.type === "sep") {
+            return <div key={i} className="mx-2 my-0.5 h-px bg-line" />;
+          }
+          const highlighted = activeIndex === i;
+          return (
+            <div
+              key={i}
+              ref={(el) => {
+                rowRefs.current[i] = el;
               }}
-              onExec={() => {
-                execNode(node);
-                onExec();
-              }}
-            />
-            {hasSub && highlighted && (
-              <MenuPanel
-                items={node.items ?? []}
-                idxBase={idxBase + 1}
-                openPath={openPath}
-                setOpenPath={setOpenPath}
-                onExec={onExec}
+            >
+              <MenuRow
+                node={node}
+                highlighted={highlighted}
+                onHover={() => {
+                  const p = openPath.slice(0, idxBase);
+                  p[idxBase] = i;
+                  p.length = idxBase + 1;
+                  setOpenPath(p);
+                }}
+                onExec={() => {
+                  execNode(node);
+                  onExec();
+                }}
               />
-            )}
-          </div>
-        );
-      })}
-    </div>
+            </div>
+          );
+        })}
+      </div>
+      {activeIndex !== undefined &&
+        items[activeIndex]?.type === "sub" &&
+        (items[activeIndex].items?.length ?? 0) > 0 &&
+        subAnchorRect && (
+          <MenuPanel
+            items={items[activeIndex].items ?? []}
+            idxBase={idxBase + 1}
+            anchorRect={subAnchorRect}
+            openPath={openPath}
+            setOpenPath={setOpenPath}
+            onExec={onExec}
+          />
+        )}
+    </>,
+    document.body,
   );
 }
 
@@ -223,6 +315,7 @@ export function TitleBar() {
   const [openPath, setOpenPath] = useState<OpenPath>([]);
   const [maximized, setMaximized] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const topBtnRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const custom = useCustomTitlebar();
 
   useEffect(() => {
@@ -266,11 +359,14 @@ export function TitleBar() {
   const tree = useMemo(() => menuTree(), [version]);
   const open = openPath.length > 0;
 
-  // 点击外部 / Esc 关闭
+  // 点击外部 / Esc 关闭（包含 Portal 出去的多级菜单容器）
   useEffect(() => {
     if (!open) return;
     const onDown = (e: MouseEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpenPath([]);
+      const target = e.target as HTMLElement | null;
+      if (!rootRef.current?.contains(target) && !target?.closest("[data-am-title-menu]")) {
+        setOpenPath([]);
+      }
     };
     document.addEventListener("mousedown", onDown, true);
     return () => document.removeEventListener("mousedown", onDown, true);
@@ -402,6 +498,9 @@ export function TitleBar() {
         {tree.map((menu, i) => (
           <div key={i} className="relative">
             <button
+              ref={(el) => {
+                topBtnRefs.current[i] = el;
+              }}
               type="button"
               onClick={() => {
                 if (openPath[0] === i) setOpenPath([]);
@@ -423,6 +522,7 @@ export function TitleBar() {
               <MenuPanel
                 items={menu.items ?? []}
                 idxBase={1}
+                anchorRect={toAnchorRect(topBtnRefs.current[i])}
                 openPath={openPath}
                 setOpenPath={setOpenPath}
                 onExec={() => setOpenPath([])}

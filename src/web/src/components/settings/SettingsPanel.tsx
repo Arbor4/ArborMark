@@ -49,6 +49,7 @@ const SEARCH_INDEX: { tab: string; title: string; keys: string }[] = [
   { tab: "file", title: "自动保存 / 切换保存 / 恢复草稿 / 末尾换行", keys: "autosave switch draft newline 草稿 保存" },
   { tab: "file", title: "默认扩展名 / 大纲折叠", keys: "extension md markdown txt outline 大纲 折叠" },
   { tab: "file", title: "隐藏文件 / 历史记录 / 拖放行为", keys: "hidden dotfile recent history drag drop 拖入 隐藏" },
+  { tab: "file", title: "大文件打开提示 / 阈值 (KB / MB)", keys: "large file size limit warn sql kb mb 大文件 提示 阈值" },
   { tab: "editor", title: "缩进宽度 / 自动配对 / 拼写检查", keys: "indent tab autopair bracket markdown spellcheck 缩进 配对 拼写" },
   { tab: "editor", title: "复制 Markdown / 复制整行 / 默认换行符 EOL", keys: "copy markdown whole line lf crlf eol 复制 换行符" },
   { tab: "editor", title: "自动换行 / 行号 / 打字机 / 专注 / 只读", keys: "wrap line numbers typewriter focus readonly 打字机 专注 只读" },

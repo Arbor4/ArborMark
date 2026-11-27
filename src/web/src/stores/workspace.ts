@@ -184,6 +184,40 @@ export function prefetchDir(path: string): void {
 /// 首层不自动展开的重目录（展开时再按需加载，避免首屏/刷新卡顿）。
 const HEAVY_DIRS = new Set(["node_modules", "dist", "target", "build", "out", "release", ".git", ".toolchain", ".next"]);
 
+/** 格式化字节数为可读体积文本 */
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Number((bytes / 1024).toFixed(1))} KB`;
+  return `${Number((bytes / (1024 * 1024)).toFixed(2))} MB`;
+}
+
+let bypassedLargePath: string | null = null;
+
+/** 根据偏好设置校验大文件并弹窗确认是否打开；返回 true 表示允许继续打开。 */
+async function confirmLargeFileIfNeeded(path: string, byteSize?: number): Promise<boolean> {
+  if (bypassedLargePath === path) return true;
+  if (!byteSize || byteSize <= 0) return true;
+  const prefs = useUi.getState().prefs;
+  if (prefs.largeFileWarnEnabled === false) return true;
+  const limitNum = Number(prefs.largeFileWarnSize ?? 5);
+  if (!Number.isFinite(limitNum) || limitNum <= 0) return true;
+  const unit = prefs.largeFileWarnUnit === "KB" ? "KB" : "MB";
+  const thresholdBytes = limitNum * (unit === "KB" ? 1024 : 1024 * 1024);
+  if (byteSize < thresholdBytes) return true;
+
+  return useUi.getState().confirm({
+    title: t("文件过大提示"),
+    message: t("文件「{name}」大小为 {size}，已达到或超过提示阈值（{limit}）。直接打开可能导致程序卡顿或崩溃，是否仍要打开？", {
+      name: pathUtil.name(path),
+      size: formatFileSize(byteSize),
+      limit: `${limitNum} ${unit}`,
+    }),
+    confirmText: t("仍要打开"),
+    cancelText: t("取消"),
+    danger: true,
+  });
+}
+
 let autoSaveTimer: ReturnType<typeof setTimeout> | null = null;
 let savePromise: Promise<boolean> | null = null;
 let saveQueued = false;
@@ -451,6 +485,9 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
       get().selectOnly(path);
       return;
     }
+    const isPreview = Boolean(getPreviewKind(pathUtil.name(path)));
+    const preStat = isPreview ? null : await fs.stat(path).catch(() => null);
+    if (!isPreview && !(await confirmLargeFileIfNeeded(path, preStat?.size))) return;
     if (dirty && activePath && !activePath.startsWith("help://")) {
       const autoSaveOnSwitch = useUi.getState().prefs.autoSaveOnSwitch !== false;
       if (autoSaveOnSwitch) {
@@ -473,7 +510,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
     try {
       // 图片/PDF/音视频/不支持的二进制：不读文本（避免乱码与大文件内存浪费），
       // 由 EditorArea 按扩展名路由到对应预览视图。
-      if (getPreviewKind(pathUtil.name(path))) {
+      if (isPreview) {
         set({
           activePath: path,
           content: "",
@@ -485,10 +522,8 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
           error: null,
         });
       } else {
-        const [content, st] = await Promise.all([
-          fs.readFile(path),
-          fs.stat(path).catch(() => null),
-        ]);
+        const content = await fs.readFile(path);
+        const st = preStat ?? (await fs.stat(path).catch(() => null));
         set({
           activePath: path,
           content,
@@ -511,6 +546,8 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
   openPath: (path) => serialized(async () => {
     const st = await fs.stat(path).catch(() => null);
     if (!st?.exists || st.isDir) return;
+    const isPreview = Boolean(getPreviewKind(pathUtil.name(path)));
+    if (!isPreview && !(await confirmLargeFileIfNeeded(path, st.size))) return;
     const { rootPath } = get();
     const inWorkspace = Boolean(
       rootPath && (path === rootPath || path.startsWith(rootPath.endsWith("/") ? rootPath : rootPath + "/"))
@@ -519,7 +556,13 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
       const dir = pathUtil.parent(path);
       await get().openFolder(dir).catch(() => {});
     }
-    await get().openFile(path);
+    // 跳过重复体积确认：暂将确认记录于 bypassedLargePath，由 openFile 读取后清除
+    bypassedLargePath = path;
+    try {
+      await get().openFile(path);
+    } finally {
+      if (bypassedLargePath === path) bypassedLargePath = null;
+    }
   }),
 
   // 内置帮助文档：只读虚拟文档（help:// 前缀），不落盘、不进入文件树。

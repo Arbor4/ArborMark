@@ -25,6 +25,13 @@ export function FileSettings() {
     prefs.startupAction ?? (prefs.restoreSession === false ? "blank" : "restore"),
   );
   const startupFolder = String(prefs.startupFolder ?? "");
+  const largeFileWarnEnabled = prefs.largeFileWarnEnabled !== false;
+  const largeFileWarnSize = Math.max(1, Number(prefs.largeFileWarnSize ?? 5) || 5);
+  const largeFileWarnUnit = prefs.largeFileWarnUnit === "KB" ? "KB" : "MB";
+  const [largeSizeInput, setLargeSizeInput] = useState(String(largeFileWarnSize));
+  useEffect(() => {
+    setLargeSizeInput(String(largeFileWarnSize));
+  }, [largeFileWarnSize]);
 
   const recoverLatestDraft = async () => {
     const ui = useUi.getState();
@@ -220,6 +227,55 @@ export function FileSettings() {
             >
               <Trash2 size={13} /> {t("清除历史记录")}
             </button>
+          }
+        />
+      </Section>
+
+      <Section title={t("大文件保护")}>
+        <PrefSwitch
+          k="largeFileWarnEnabled"
+          label={t("打开大文件前提示")}
+          hint={t("打开超过阈值的文件（如大型 .sql 备份）前弹窗确认，避免卡顿或崩溃")}
+        />
+        <Row
+          label={t("大文件提示阈值")}
+          hint={t("支持按 KB 或 MB 设定阈值")}
+          control={
+            <div className="flex items-center gap-1.5">
+              <input
+                type="number"
+                min={1}
+                max={10240}
+                step={1}
+                disabled={!largeFileWarnEnabled}
+                value={largeSizeInput}
+                onChange={(e) => {
+                  const val = e.target.value;
+                  setLargeSizeInput(val);
+                  const n = Number(val);
+                  if (Number.isFinite(n) && n >= 1) {
+                    setPref("largeFileWarnSize", Math.min(10240, Math.round(n)));
+                  }
+                }}
+                onBlur={() => {
+                  const n = Math.max(1, Math.min(10240, Math.round(Number(largeSizeInput) || 5)));
+                  setPref("largeFileWarnSize", n);
+                  setLargeSizeInput(String(n));
+                }}
+                aria-label={t("大文件提示阈值")}
+                className="h-7 w-[76px] rounded-md border border-line bg-field px-2 text-right text-[12px] tabular-nums text-ink outline-none focus:border-accent disabled:opacity-50"
+              />
+              <Select
+                value={largeFileWarnUnit}
+                disabled={!largeFileWarnEnabled}
+                onChange={(v) => setPref("largeFileWarnUnit", v === "KB" ? "KB" : "MB")}
+                ariaLabel={t("大文件阈值单位")}
+                options={[
+                  ["KB", "KB"],
+                  ["MB", "MB"],
+                ]}
+              />
+            </div>
           }
         />
       </Section>

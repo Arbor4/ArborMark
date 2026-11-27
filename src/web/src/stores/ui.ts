@@ -95,6 +95,9 @@ export const DEFAULT_PREFS: Record<string, boolean | string | number> = {
   outlineCollapsible: true,
   showHiddenFiles: false,
   recordRecentHistory: true,
+  largeFileWarnEnabled: true,
+  largeFileWarnSize: 5,
+  largeFileWarnUnit: "MB",
   dragDropFolderAction: "open",
   dragDropImportAction: "import",
   // 语法与标点

@@ -62,18 +62,21 @@ export function Select({
   onChange,
   options,
   ariaLabel,
+  disabled,
 }: {
   value: string;
   onChange: (v: string) => void;
   options: [string, string][];
   ariaLabel: string;
+  disabled?: boolean;
 }) {
   return (
     <select
       value={value}
+      disabled={disabled}
       onChange={(e) => onChange(e.target.value)}
       aria-label={ariaLabel}
-      className="rounded-md border border-line bg-field px-2 py-1 text-[12px] text-ink outline-none focus:border-accent"
+      className="rounded-md border border-line bg-field px-2 py-1 text-[12px] text-ink outline-none focus:border-accent disabled:opacity-50"
     >
       {options.map(([v, l]) => (
         <option key={v} value={v}>
