@@ -54,17 +54,27 @@ jobs:
       - name: Typecheck & build web frontend
         run: npm run web:build
 
-      - name: Check tag / package.json version consistency
+      - name: Check tag / project version consistency
         if: startsWith(github.ref, 'refs/tags/v')
         shell: bash
         run: |
-          PKG_VERSION=$(node -p "require('./package.json').version")
-          TAG_VERSION="${GITHUB_REF_NAME#v}"
-          echo "tag=$TAG_VERSION package.json=$PKG_VERSION"
-          if [ "$PKG_VERSION" != "$TAG_VERSION" ]; then
-            echo "::error::tag ${GITHUB_REF_NAME} 与 package.json 版本 ${PKG_VERSION} 不一致；请先统一版本再打 tag"
-            exit 1
-          fi
+          set -euo pipefail
+          TAG_VERSION="${GITHUB_REF_NAME#v}" node -e '
+            const fs = require("fs");
+            const tag = process.env.TAG_VERSION;
+            const rootPkg = JSON.parse(fs.readFileSync("package.json", "utf8")).version;
+            const webPkg = JSON.parse(fs.readFileSync("src/web/package.json", "utf8")).version;
+            const tauriConf = JSON.parse(fs.readFileSync("src-tauri/tauri.conf.json", "utf8")).version;
+            const cargoToml = fs.readFileSync("src-tauri/Cargo.toml", "utf8").match(/^version\s*=\s*"([^"]+)"/m)?.[1];
+            const updaterTs = fs.readFileSync("src/web/src/bridge/updater.ts", "utf8").match(/CURRENT_VERSION\s*=\s*"([^"]+)"/)?.[1];
+            const entries = { "package.json": rootPkg, "src/web/package.json": webPkg, "src-tauri/tauri.conf.json": tauriConf, "src-tauri/Cargo.toml": cargoToml, "updater.ts": updaterTs };
+            console.log("tag=" + tag, entries);
+            const bad = Object.entries(entries).filter(([, v]) => v !== tag);
+            if (bad.length) {
+              console.error("::error::tag " + process.env.GITHUB_REF_NAME + " 与以下文件版本不一致:", bad);
+              process.exit(1);
+            }
+          '
 
   # ==========================================================================
   # Windows 行尾符回归：CRLF 进索引会让构建产生整文件假 diff。
@@ -149,7 +159,8 @@ jobs:
           TAG="${GITHUB_REF_NAME}"
           if ! gh release view "$TAG" --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
             gh release create "$TAG" --repo "${GITHUB_REPOSITORY}" \
-              --title "ArborMark $TAG" --notes "ArborMark $TAG"
+              --draft \
+              --title "ArborMark $TAG" --notes "Preparing ArborMark $TAG..."
           fi
 
   # ==========================================================================
@@ -361,7 +372,7 @@ jobs:
   # ==========================================================================
   publish-release:
     name: Publish Release
-    needs: build-installers
+    needs: [test, test-windows, rust, build-installers]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     permissions:
@@ -402,3 +413,30 @@ jobs:
           cat SHA256SUMS.txt
           gh release upload "$TAG" SHA256SUMS.txt --repo "${GITHUB_REPOSITORY}" --clobber
           rm -rf "$WORKDIR"
+
+      - name: Publish release with changelog notes
+        shell: bash
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          VERSION="${TAG#v}"
+          NOTES_FILE=$(mktemp)
+          TAG="$TAG" VERSION="$VERSION" NOTES_FILE="$NOTES_FILE" node -e '
+            const fs = require("fs");
+            const ver = process.env.VERSION;
+            const md = fs.readFileSync("src/web/src/bridge/docs/Change Log.md", "utf8").replace(/\r\n/g, "\n");
+            const escaped = ver.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+            const m = md.match(new RegExp(`^##\\s+v?${escaped}\\s*\\n([\\s\\S]*?)(?=^##\\s+|(?![\\s\\S]))`, "m"));
+            const body = (m && m[1].trim()) ? m[1].trim() : `ArborMark ${process.env.TAG}`;
+            fs.writeFileSync(process.env.NOTES_FILE, body + "\n");
+          '
+          echo "=== Release Notes ==="
+          cat "$NOTES_FILE"
+          gh release edit "$TAG" --repo "${GITHUB_REPOSITORY}" \
+            --draft=false \
+            --title "ArborMark $TAG" \
+            --notes-file "$NOTES_FILE"
+          rm -f "$NOTES_FILE"
