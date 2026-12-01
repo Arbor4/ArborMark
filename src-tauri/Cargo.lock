@@ -119,7 +119,7 @@ dependencies = [
 
 [[package]]
 name = "arbormark"
-version = "4.0.4"
+version = "4.0.5"
 dependencies = [
  "arboard",
  "base64 0.22.1",
