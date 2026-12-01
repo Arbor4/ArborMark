@@ -17,6 +17,7 @@ import { SettingsPanel } from "@/components/settings/SettingsPanel";
 import { QuickOpen } from "@/components/QuickOpen";
 import { ImageLightbox } from "@/components/ImageLightbox";
 import { Onboarding } from "@/components/Onboarding";
+import { UpdateModal } from "@/components/UpdateModal";
 import { ConfirmDialog, Toasts } from "@/components/common";
 import { isTauri, invoke, listen } from "@/bridge/ipc";
 import { fs, pathUtil } from "@/bridge/fs";
@@ -354,6 +355,7 @@ export default function App() {
       <GlobalSearchModal />
       <ImageLightbox />
       <Onboarding />
+      <UpdateModal />
       <ConfirmDialog />
       <Toasts />
     </div>

@@ -1,9 +1,7 @@
-import { fs } from "@/bridge/fs";
-import { t } from "@/bridge/i18n";
 import { invoke, isTauri } from "@/bridge/ipc";
 import { useUi } from "@/stores/ui";
 
-export const CURRENT_VERSION = "4.0.5";
+export const CURRENT_VERSION = "4.0.6";
 export const GITHUB_REPO = "Arbor4/ArborMark";
 
 export interface UpdateInfo {
@@ -13,9 +11,33 @@ export interface UpdateInfo {
   releaseUrl: string;
   releaseNotes: string;
   publishedAt?: string;
+  downloadUrl?: string;
+  assetName?: string;
+  assetSize?: number;
+  sha256Url?: string;
+  platform?: string;
+  arch?: string;
 }
 
-function compareVersions(v1: string, v2: string): number {
+export interface DownloadProgressEvent {
+  status: "downloading" | "verifying" | "downloaded" | "cancelled" | "error";
+  downloaded?: number;
+  total?: number;
+  percent?: number;
+  speed?: number;
+  filePath?: string;
+  assetName?: string;
+  verified?: boolean;
+  error?: string;
+}
+
+export interface InstallResult {
+  mode: "restarting" | "launched_installer" | "opened_installer";
+  shouldExit: boolean;
+  message?: string;
+}
+
+export function compareVersions(v1: string, v2: string): number {
   const parse = (v: string) => v.replace(/^v/i, "").split(".").map((n) => parseInt(n, 10) || 0);
   const p1 = parse(v1);
   const p2 = parse(v2);
@@ -27,6 +49,47 @@ function compareVersions(v1: string, v2: string): number {
     if (n1 < n2) return -1;
   }
   return 0;
+}
+
+export function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes <= 0) return "0 B";
+  const units = ["B", "KB", "MB", "GB"];
+  let val = bytes;
+  let idx = 0;
+  while (val >= 1024 && idx < units.length - 1) {
+    val /= 1024;
+    idx++;
+  }
+  const fixed = idx >= 2 ? val.toFixed(1) : idx === 1 ? val.toFixed(0) : Math.round(val).toString();
+  return `${fixed} ${units[idx]}`;
+}
+
+export function formatEta(remainingBytes: number, speedBytesPerSec: number): string {
+  if (remainingBytes <= 0 || speedBytesPerSec <= 0) return "";
+  const secs = Math.max(1, Math.ceil(remainingBytes / speedBytesPerSec));
+  if (secs < 60) return `${secs}s`;
+  const mins = Math.floor(secs / 60);
+  const rem = secs % 60;
+  return `${mins}m ${rem}s`;
+}
+
+function detectBrowserAsset(assets: Array<{ name?: string; browser_download_url?: string; size?: number }>) {
+  const ua = typeof navigator !== "undefined" ? navigator.userAgent.toLowerCase() : "";
+  const sha = assets.find((a) => a.name === "SHA256SUMS.txt")?.browser_download_url;
+  let picked: { name?: string; browser_download_url?: string; size?: number } | undefined;
+  if (ua.includes("mac")) {
+    picked = assets.find((a) => a.name?.endsWith(".dmg"));
+  } else if (ua.includes("win")) {
+    picked = assets.find((a) => a.name?.endsWith("x64-setup.exe")) ?? assets.find((a) => a.name?.endsWith(".exe"));
+  } else if (ua.includes("linux")) {
+    picked = assets.find((a) => a.name?.endsWith(".AppImage")) ?? assets.find((a) => a.name?.endsWith(".deb"));
+  }
+  return {
+    downloadUrl: picked?.browser_download_url,
+    assetName: picked?.name,
+    assetSize: picked?.size ?? 0,
+    sha256Url: sha,
+  };
 }
 
 async function fetchFromBrowserApi(includeBeta: boolean): Promise<UpdateInfo> {
@@ -45,6 +108,8 @@ async function fetchFromBrowserApi(includeBeta: boolean): Promise<UpdateInfo> {
   const data = Array.isArray(raw) ? raw[0] ?? {} : raw;
   const latestTag = String(data.tag_name || "").replace(/^v/i, "");
   const hasUpdate = compareVersions(latestTag, CURRENT_VERSION) > 0;
+  const assets = Array.isArray(data.assets) ? data.assets : [];
+  const asset = detectBrowserAsset(assets);
   return {
     hasUpdate,
     currentVersion: CURRENT_VERSION,
@@ -52,6 +117,7 @@ async function fetchFromBrowserApi(includeBeta: boolean): Promise<UpdateInfo> {
     releaseUrl: data.html_url || `https://github.com/${GITHUB_REPO}/releases`,
     releaseNotes: data.body || "",
     publishedAt: data.published_at,
+    ...asset,
   };
 }
 
@@ -66,6 +132,12 @@ export async function checkUpdateFromGitHub(): Promise<UpdateInfo> {
         releaseUrl?: string;
         releaseNotes?: string;
         publishedAt?: string;
+        downloadUrl?: string | null;
+        assetName?: string | null;
+        assetSize?: number;
+        sha256Url?: string | null;
+        platform?: string;
+        arch?: string;
       }>("updater.checkForUpdates", { channel });
       const current = res?.currentVersion || CURRENT_VERSION;
       const latest = String(res?.latestVersion || "").replace(/^v/i, "");
@@ -77,6 +149,12 @@ export async function checkUpdateFromGitHub(): Promise<UpdateInfo> {
           releaseUrl: res.releaseUrl || `https://github.com/${GITHUB_REPO}/releases`,
           releaseNotes: res.releaseNotes || "",
           publishedAt: res.publishedAt || undefined,
+          downloadUrl: res.downloadUrl || undefined,
+          assetName: res.assetName || undefined,
+          assetSize: res.assetSize ?? 0,
+          sha256Url: res.sha256Url || undefined,
+          platform: res.platform,
+          arch: res.arch,
         };
       }
     } catch {
@@ -87,35 +165,6 @@ export async function checkUpdateFromGitHub(): Promise<UpdateInfo> {
 }
 
 export async function runCheckForUpdates(interactive = true) {
-  const ui = useUi.getState();
-  if (interactive) {
-    ui.toast(t("正在检查更新…"), "info");
-  }
-  try {
-    const info = await checkUpdateFromGitHub();
-    if (info.hasUpdate) {
-      const notes = info.releaseNotes.trim();
-      const notesBlock = notes
-        ? `\n\n${t("更新说明：")}\n${notes.slice(0, 300)}${notes.length > 300 ? "..." : ""}`
-        : "";
-      const ok = await ui.confirm({
-        title: t("发现新版本"),
-        message: `${t("发现新版本 ArborMark v{latest}（当前版本 v{current}）！", {
-          latest: info.latestVersion,
-          current: info.currentVersion,
-        })}${notesBlock}\n\n${t("是否前往 GitHub Releases 下载更新？")}`,
-        confirmText: t("前往下载"),
-        cancelText: t("稍后再说"),
-      });
-      if (ok) {
-        await fs.openExternal(info.releaseUrl);
-      }
-    } else if (interactive) {
-      ui.toast(t("已是最新版本 (v{v})", { v: info.currentVersion }), "success");
-    }
-  } catch {
-    if (interactive) {
-      ui.toast(t("检查更新失败，请检查网络连接"), "danger");
-    }
-  }
+  const { useUpdater } = await import("@/stores/updater");
+  return useUpdater.getState().checkForUpdates(interactive);
 }

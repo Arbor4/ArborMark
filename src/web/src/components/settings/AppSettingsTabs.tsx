@@ -11,10 +11,14 @@ import {
   RefreshCw,
   Plus,
   FolderOpen,
+  ArrowUpCircle,
+  Loader2,
+  CheckCircle2,
 } from "lucide-react";
 import { useUi } from "@/stores/ui";
+import { useUpdater } from "@/stores/updater";
 import { exportSettings, pickAndImportSettings } from "@/bridge/settingsTransfer";
-import { CURRENT_VERSION } from "@/bridge/updater";
+import { CURRENT_VERSION, formatBytes } from "@/bridge/updater";
 import { readConfig, writeConfig, defaultConfig, type WebSearchConfig } from "@/bridge/webSearch";
 import {
   SHORTCUT_DEFS,
@@ -178,21 +182,7 @@ export function GeneralSettings() {
             />
           }
         />
-        <Row
-          label={t("检查更新")}
-          hint={`${t("当前版本")} v${CURRENT_VERSION}`}
-          control={
-            <button
-              onClick={() => {
-                import("@/bridge/updater").then(({ runCheckForUpdates }) => runCheckForUpdates(true));
-              }}
-              className="flex h-7 items-center gap-1.5 rounded-md border border-line px-2.5 text-[12px] text-ink-secondary transition-colors hover:bg-hover hover:text-ink"
-            >
-              <RefreshCw size={12} />
-              {t("立即检查")}
-            </button>
-          }
-        />
+        <UpdateSettingsRow />
       </Section>
       <Section title={t("设置备份与迁移")}>
         <Row
@@ -424,9 +414,130 @@ export function ShortcutSettings() {
   );
 }
 
+function UpdateSettingsRow() {
+  const { t } = useLang();
+  const phase = useUpdater((s) => s.phase);
+  const info = useUpdater((s) => s.info);
+  const downloadedBytes = useUpdater((s) => s.downloadedBytes);
+  const totalBytes = useUpdater((s) => s.totalBytes);
+  const percent = useUpdater((s) => s.percent);
+  const checkForUpdates = useUpdater((s) => s.checkForUpdates);
+  const startDownload = useUpdater((s) => s.startDownload);
+  const installUpdate = useUpdater((s) => s.installUpdate);
+  const openModal = useUpdater((s) => s.openModal);
+
+  const isChecking = phase === "checking";
+  const isDownloading = phase === "downloading" || phase === "verifying";
+  const isDownloaded = phase === "downloaded";
+  const isInstalling = phase === "installing";
+  const hasUpdate = Boolean(info?.hasUpdate);
+
+  const hintText = isDownloading
+    ? totalBytes > 0
+      ? `${t("正在下载更新")} · ${Math.round(percent)}% (${formatBytes(downloadedBytes)} / ${formatBytes(totalBytes)})`
+      : `${t("正在下载更新")} · ${formatBytes(downloadedBytes)}`
+    : isDownloaded && info
+      ? t("v{v} 下载完成，点击立即安装", { v: info.latestVersion })
+      : hasUpdate && info
+        ? t("发现新版本 v{latest}（当前 v{current}）", {
+            latest: info.latestVersion,
+            current: CURRENT_VERSION,
+          })
+        : phase === "up_to_date"
+          ? `${t("当前版本")} v${CURRENT_VERSION} · ${t("已是最新")}`
+          : `${t("当前版本")} v${CURRENT_VERSION}`;
+
+  return (
+    <div className="border-b border-line py-3 last:border-0">
+      <div className="flex items-center justify-between gap-4">
+        <div className="min-w-0">
+          <div className="flex items-center gap-2 text-[13px] font-medium text-ink">
+            <span>{t("检查更新")}</span>
+            {hasUpdate && info && !isDownloaded && (
+              <span className="rounded-full bg-accent-soft px-2 py-0.5 text-[10.5px] font-medium text-accent">
+                v{info.latestVersion}
+              </span>
+            )}
+            {isDownloaded && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-ok/15 px-2 py-0.5 text-[10.5px] font-medium text-ok">
+                <CheckCircle2 size={11} />
+                {t("已就绪")}
+              </span>
+            )}
+          </div>
+          <p className="mt-0.5 text-[11.5px] leading-snug text-ink-muted">{hintText}</p>
+        </div>
+
+        <div className="flex shrink-0 items-center gap-2">
+          <button
+            type="button"
+            disabled={isChecking || isInstalling}
+            onClick={() => checkForUpdates(true)}
+            className="flex h-7 items-center gap-1.5 rounded-md border border-line px-2.5 text-[12px] text-ink-secondary transition-colors hover:bg-hover hover:text-ink disabled:opacity-60"
+          >
+            <RefreshCw size={12} className={isChecking ? "animate-spin" : ""} />
+            {isChecking ? t("检查中…") : t("立即检查")}
+          </button>
+
+          {isDownloading ? (
+            <button
+              type="button"
+              onClick={openModal}
+              className="flex h-7 items-center gap-1.5 rounded-md bg-accent-soft px-2.5 text-[12px] font-medium text-accent transition-colors hover:opacity-90"
+            >
+              <Loader2 size={12} className="animate-spin" />
+              {totalBytes > 0 ? `${Math.round(percent)}%` : t("查看进度")}
+            </button>
+          ) : isDownloaded ? (
+            <button
+              type="button"
+              disabled={isInstalling}
+              onClick={() => installUpdate()}
+              className="flex h-7 items-center gap-1.5 rounded-md bg-accent px-2.5 text-[12px] font-medium text-on-accent transition-colors hover:bg-accent-hover disabled:opacity-60"
+            >
+              <ArrowUpCircle size={12} />
+              {isInstalling ? t("安装中…") : t("立即安装")}
+            </button>
+          ) : phase !== "up_to_date" ? (
+            <button
+              type="button"
+              disabled={isChecking || isInstalling}
+              onClick={() => startDownload()}
+              className="flex h-7 items-center gap-1.5 rounded-md bg-accent px-2.5 text-[12px] font-medium text-on-accent transition-colors hover:bg-accent-hover disabled:opacity-60"
+            >
+              <Download size={12} />
+              {t("立即更新")}
+            </button>
+          ) : null}
+        </div>
+      </div>
+
+      {isDownloading && (
+        <div className="mt-2.5 h-1.5 w-full overflow-hidden rounded-full bg-line">
+          <div
+            className={`h-full rounded-full bg-accent transition-[width] duration-150 ease-out ${
+              totalBytes === 0 ? "animate-pulse" : ""
+            }`}
+            style={{
+              width: totalBytes > 0 ? `${Math.min(100, Math.max(3, percent))}%` : "40%",
+            }}
+          />
+        </div>
+      )}
+    </div>
+  );
+}
+
 export function AboutSettings() {
   const celeb = useRef<CelebrationHandle>(null);
   const { t } = useLang();
+  const phase = useUpdater((s) => s.phase);
+  const info = useUpdater((s) => s.info);
+  const checkForUpdates = useUpdater((s) => s.checkForUpdates);
+  const startDownload = useUpdater((s) => s.startDownload);
+  const installUpdate = useUpdater((s) => s.installUpdate);
+  const openModal = useUpdater((s) => s.openModal);
+
   return (
     <div className="relative flex h-full flex-col items-center justify-center text-center">
       <CelebrationLayer ref={celeb} />
@@ -443,7 +554,7 @@ export function AboutSettings() {
       <p className="mt-4 max-w-[360px] text-[12.5px] leading-relaxed text-ink-secondary">
         {t("about.body")}
       </p>
-      <div className="mt-5 flex items-center gap-2">
+      <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
         <button
           onClick={() => showOnboarding()}
           className="flex items-center gap-1.5 rounded-md border border-line px-3 py-1.5 text-[12px] text-ink-secondary transition-colors hover:bg-hover hover:text-ink"
@@ -456,6 +567,35 @@ export function AboutSettings() {
         >
           <Sparkles size={13} /> {t("about.celebrate")}
         </button>
+        {phase === "downloaded" ? (
+          <button
+            onClick={() => installUpdate()}
+            className="flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-[12px] font-medium text-on-accent transition-colors hover:bg-accent-hover"
+          >
+            <ArrowUpCircle size={13} /> {t("立即安装")}
+          </button>
+        ) : phase === "downloading" || phase === "verifying" ? (
+          <button
+            onClick={openModal}
+            className="flex items-center gap-1.5 rounded-md bg-accent-soft px-3 py-1.5 text-[12px] font-medium text-accent transition-colors hover:opacity-90"
+          >
+            <Loader2 size={13} className="animate-spin" /> {t("查看下载进度")}
+          </button>
+        ) : info?.hasUpdate ? (
+          <button
+            onClick={() => startDownload()}
+            className="flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-[12px] font-medium text-on-accent transition-colors hover:bg-accent-hover"
+          >
+            <Download size={13} /> {t("立即更新")} v{info.latestVersion}
+          </button>
+        ) : (
+          <button
+            onClick={() => checkForUpdates(true)}
+            className="flex items-center gap-1.5 rounded-md border border-line px-3 py-1.5 text-[12px] text-ink-secondary transition-colors hover:bg-hover hover:text-ink"
+          >
+            <RefreshCw size={13} className={phase === "checking" ? "animate-spin" : ""} /> {t("检查更新")}
+          </button>
+        )}
       </div>
       <p className="mt-6 text-[11px] text-ink-muted">GPL-3.0-or-later · ArborMark Team</p>
     </div>

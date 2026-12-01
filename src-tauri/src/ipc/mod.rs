@@ -18,6 +18,7 @@ pub mod setting;
 pub mod shell;
 pub mod spell;
 pub mod touchbar;
+pub mod updater;
 pub mod window;
 
 use serde_json::Value;
@@ -302,7 +303,7 @@ pub async fn ipc_invoke(
         "setting.openConfigFolder" => setting::open_config_folder(),
         "setting.saveUnsavedDraft" => setting::save_unsaved_draft(&payload),
         "setting.latestUnsavedDraft" => setting::latest_unsaved_draft(),
-        "setting.checkUpdates" => misc::check_for_updates(&payload).await,
+        "setting.checkUpdates" => updater::check_for_updates(&payload).await,
         "setting.resetAllDialogWarnings" => setting::reset_plain(&state, &["noHintForOpenLink"]),
         "setting.resetAdvancedSettings" => setting::reset_plain(&state, &[]),
         "setting.downloadDict" => setting::download_dict(&app, &payload),
@@ -329,7 +330,10 @@ pub async fn ipc_invoke(
         "sendLog" => misc::log_message("info", &payload),
         "addBackup" => misc::log_message("info", &payload),
         "app.log" => misc::log_message("info", &payload),
-        "updater.checkForUpdates" => misc::check_for_updates(&payload).await,
+        "updater.checkForUpdates" => updater::check_for_updates(&payload).await,
+        "updater.downloadUpdate" => updater::download_update(&app, &payload).await,
+        "updater.cancelDownload" => updater::cancel_download(),
+        "updater.installUpdate" => updater::install_update(&app, &payload).await,
         "quit" => {
             let windows = app.webview_windows();
             if windows.is_empty() {
