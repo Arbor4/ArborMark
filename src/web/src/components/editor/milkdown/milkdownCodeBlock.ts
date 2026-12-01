@@ -123,7 +123,6 @@ export const codeBlockNodeView = $view(codeBlockSchema.node, () => (initialNode,
 
   const dom = document.createElement("div");
   dom.className = "am-codeblock";
-  dom.contentEditable = "false";
   dom.setAttribute("data-testid", "codeblock");
 
   const header = document.createElement("div");
@@ -153,7 +152,6 @@ export const codeBlockNodeView = $view(codeBlockSchema.node, () => (initialNode,
   editPre.style.display = "none";
   const contentDOM = document.createElement("code");
   contentDOM.className = "hljs";
-  contentDOM.contentEditable = "true";
   editPre.appendChild(contentDOM);
   body.append(gutter, viewArea, editPre);
   dom.append(header, body);
@@ -305,9 +303,16 @@ export const codeBlockNodeView = $view(codeBlockSchema.node, () => (initialNode,
 
   /** 按点击坐标推算目标代码行与字符位置（适配非首行及行尾空白点击）。 */
   const resolveCodeClickPos = (code: string, blockStart: number, e: MouseEvent): number => {
+    const cs = getComputedStyle(contentDOM);
+    const wraps = cs.whiteSpace === "pre-wrap" || cs.whiteSpace === "break-spaces";
+    if (wraps) {
+      const hit = view.posAtCoords({ left: e.clientX, top: e.clientY });
+      const blockEnd = blockStart + code.length;
+      if (hit && hit.pos >= blockStart && hit.pos <= blockEnd) return hit.pos;
+    }
     const lines = code.split("\n");
     const contentRect = contentDOM.getBoundingClientRect();
-    const parsedLh = parseFloat(getComputedStyle(contentDOM).lineHeight);
+    const parsedLh = parseFloat(cs.lineHeight);
     const lineHeight = Number.isFinite(parsedLh) && parsedLh > 0
       ? parsedLh
       : contentRect.height / Math.max(lines.length, 1);
@@ -606,8 +611,20 @@ export const codeBlockEscapePlugin = $prose(
           const isDelete = key === "Backspace" || key === "Delete";
           const isArrow = key === "ArrowDown" || key === "ArrowUp";
           const isTab = key === "Tab";
-          if (!isDelete && !isArrow && !isTab) return false;
-          if (!isTab && (event.shiftKey || event.metaKey || event.ctrlKey || event.altKey)) return false;
+          const isEnter = key === "Enter";
+          if (!isDelete && !isArrow && !isTab && !isEnter) return false;
+          if (event.isComposing || event.keyCode === 229) return false;
+          if (!isTab && !isEnter && (event.shiftKey || event.metaKey || event.ctrlKey || event.altKey)) return false;
+
+          if (isEnter) {
+            if (event.metaKey || event.ctrlKey || event.altKey) return false;
+            const { $from, $to, from, to } = sel;
+            if ($from.sameParent($to) && $from.parent.type.name === "code_block") {
+              view.dispatch(view.state.tr.insertText("\n", from, to).scrollIntoView());
+              return true;
+            }
+            return false;
+          }
 
           if (isTab && !event.metaKey && !event.ctrlKey && !event.altKey) {
             const { $from, $to, from, to } = sel;

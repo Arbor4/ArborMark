@@ -1476,7 +1476,7 @@ div:has(> .am-milkdown-host) {
 .am-codeblock-gutter {
   display: none;
   flex-direction: column;
-  shrink: 0;
+  flex-shrink: 0;
   padding: 12px 10px 12px 12px;
   font-family: var(--am-font-mono);
   font-size: 0.86em;
@@ -1526,6 +1526,7 @@ div:has(> .am-milkdown-host) {
 .am-milkdown-host.am-codeblock-wrap .am-codeblock-view code,
 .am-milkdown-host.am-codeblock-wrap .am-codeblock-edit code {
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
   word-break: break-word;
 }
 .am-codeblock-editing { box-shadow: 0 0 0 2px var(--am-accent-soft); }
