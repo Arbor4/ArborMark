@@ -182,6 +182,7 @@ pub fn destroy_print_view(
 
 /// 一次装载最多渲染多高。Electron 版也是分段截取：
 /// WebView 的渲染面尺寸有限，一次把整页撑开既慢又容易失败。
+#[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
 const IMAGE_CHUNK_HEIGHT: f64 = 4096.0;
 
 pub async fn prepare_image_capture(
@@ -255,6 +256,7 @@ pub async fn screenshot_html(
 
 /// 测量整页高度：隐藏滚动条后取 clientHeight / scrollHeight 的最大值，
 /// 与 Electron 版 `CAPTURE_STYLE_SCRIPT` 的做法一致。
+#[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
 const MEASURE_SCRIPT: &str = r#"(() => {
     const style = document.createElement("style");
     style.textContent = "html,body{overflow:hidden !important}";
@@ -280,10 +282,12 @@ fn scroll_script(offset: f64, height: f64) -> String {
     )
 }
 
+#[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
 fn number_or(options: &Value, key: &str, fallback: f64) -> f64 {
     options.get(key).and_then(Value::as_f64).unwrap_or(fallback)
 }
 
+#[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
 fn parse_number(text: String) -> f64 {
     if let Ok(value) = serde_json::from_str::<Value>(&text) {
         if let Some(num) = value.as_f64().or_else(|| value.as_str()?.parse::<f64>().ok()) {

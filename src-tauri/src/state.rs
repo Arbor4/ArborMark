@@ -724,12 +724,14 @@ impl AppState {
         self.print_view.lock().ok().and_then(|slot| slot.clone())
     }
 
+    #[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
     pub fn register_capture_view(&self, view_id: String, label: String) {
         if let Ok(mut views) = self.capture_views.lock() {
             views.insert(view_id, label);
         }
     }
 
+    #[cfg_attr(not(any(windows, target_os = "macos")), allow(dead_code))]
     pub fn capture_view(&self, view_id: &str) -> Option<String> {
         self.capture_views
             .lock()
