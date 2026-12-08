@@ -1,7 +1,7 @@
 import { invoke, isTauri } from "@/bridge/ipc";
 import { useUi } from "@/stores/ui";
 
-export const CURRENT_VERSION = "4.0.6";
+export const CURRENT_VERSION = "4.0.7";
 export const GITHUB_REPO = "Arbor4/ArborMark";
 
 export interface UpdateInfo {

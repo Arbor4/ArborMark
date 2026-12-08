@@ -499,7 +499,7 @@ const CODE_HTML = `<!doctype html>
 
 const CODE_JSON = `{
   "name": "arbormark-demo",
-  "version": "4.0.6",
+  "version": "4.0.7",
   "private": true,
   "type": "module",
   "scripts": {
