@@ -2,6 +2,7 @@
  * 图片地址解析：相对路径按当前文档目录解析；Tauri 下转 asset 协议 URL。
  * 转换器异步加载（@tauri-apps/api/core），加载完成后调用方需重新应用 src。
  */
+import { convertFileSrc } from "@tauri-apps/api/core";
 import { isTauri, invoke } from "@/bridge/ipc";
 import { fs, pathUtil } from "@/bridge/fs";
 import { useWorkspace } from "@/stores/workspace";
@@ -82,17 +83,8 @@ export function initialImageView(w: number, h: number, sw: number, sh: number): 
   return { scale: whole, tx: 0, ty: 0 };
 }
 
-let converter: ((p: string) => string) | null = null;
-let loading: Promise<void> | null = null;
-
 export function ensureImageConverter(): Promise<void> {
-  if (!isTauri() || converter) return Promise.resolve();
-  if (!loading) {
-    loading = import("@tauri-apps/api/core").then((m) => {
-      converter = m.convertFileSrc;
-    });
-  }
-  return loading;
+  return Promise.resolve();
 }
 
 export function resolveImageSrc(src: string): string {
@@ -100,8 +92,8 @@ export function resolveImageSrc(src: string): string {
   // 本地路径：解码百分号编码（a%20a → "a a"）后再解析/转 asset
   let decoded = src;
   try { decoded = decodeURIComponent(src); } catch { /* 保留原样 */ }
-  if (!isTauri() || !converter) return decoded;
-  return converter(toAbsolute(decoded));
+  if (!isTauri()) return decoded;
+  return convertFileSrc(toAbsolute(decoded));
 }
 
 const dataUrlCache = new Map<string, string>();

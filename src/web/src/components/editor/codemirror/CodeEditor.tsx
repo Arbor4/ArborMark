@@ -13,7 +13,7 @@ import {
 import { autocompletion, completionKeymap, closeBrackets, closeBracketsKeymap } from "@codemirror/autocomplete";
 import { tags } from "@lezer/highlight";
 import { useWorkspace } from "@/stores/workspace";
-import { useUi, EDITOR_WIDTHS } from "@/stores/ui";
+import { useUi } from "@/stores/ui";
 import { setActiveEditor } from "../activeEditor";
 import { captureFromCm, applyToCm } from "../editorViewSync";
 import { openLinkTarget } from "../openLink";
@@ -157,9 +157,8 @@ export function CodeEditor() {
   const activePath = useWorkspace((s) => s.activePath);
   const content = useWorkspace((s) => s.content);
   const fontSize = useUi((s) => s.fontSize);
-  const editorWidth = useUi((s) => s.editorWidth);
   const lineNumbersOn = useUi((s) => s.lineNumbers);
-  const lineWrappingOn = useUi((s) => s.prefs.lineWrapping !== false);
+  const sourceLineWrappingOn = useUi((s) => s.prefs.sourceLineWrapping === true);
   const typewriterMode = useUi((s) => s.typewriterMode);
   const readonlyMode = useUi((s) => s.readonlyMode);
   const autoPairOn = useUi((s) => s.prefs.autoPair !== false);
@@ -193,7 +192,7 @@ export function CodeEditor() {
           syntaxHighlighting(codeHighlight), codeTheme,
           // 偏好驱动：行号 / 换行 / 自动配对+缩进 / 只读
           lineNoComp.current.of(initUi.lineNumbers ? [lineNumbers(), highlightActiveLineGutter()] : []),
-          wrapComp.current.of(initUi.prefs.lineWrapping === false ? [] : EditorView.lineWrapping),
+          wrapComp.current.of(initUi.prefs.sourceLineWrapping === true ? EditorView.lineWrapping : []),
           pairComp.current.of(pairExtensions(initUi.prefs)),
           readonlyComp.current.of(EditorState.readOnly.of(initUi.readonlyMode)),
           // 搜索统一走应用内 FindInFile（顶部悬浮）：不含 searchKeymap，避免 CM6 底部搜索面板重复
@@ -308,9 +307,9 @@ export function CodeEditor() {
 
   useEffect(() => {
     viewRef.current?.dispatch({
-      effects: wrapComp.current.reconfigure(lineWrappingOn ? EditorView.lineWrapping : []),
+      effects: wrapComp.current.reconfigure(sourceLineWrappingOn ? EditorView.lineWrapping : []),
     });
-  }, [lineWrappingOn]);
+  }, [sourceLineWrappingOn]);
 
   useEffect(() => {
     if (!typewriterMode) return;
@@ -364,8 +363,7 @@ export function CodeEditor() {
     const host = containerRef.current;
     if (!host) return;
     host.style.setProperty("--am-editor-size", `${fontSize}px`);
-    host.style.setProperty("--am-editor-width", EDITOR_WIDTHS[editorWidth]);
-  }, [fontSize, editorWidth]);
+  }, [fontSize]);
 
   // Markdown 源码模式保留粘贴/拖拽图片插入；代码文件不启用
   useEffect(() => {
@@ -381,10 +379,10 @@ export function CodeEditor() {
           {isMarkdownFile(activePath ?? "") ? t("源码模式 · 语法高亮 · ⌘S 保存") : t("代码编辑模式 · 语法高亮 · ⌘S 保存")}
         </span>
       </div>
-      {/* Markdown 源码模式跟随「编辑区宽度」偏好；代码文件保持靠左全宽 */}
+      {/* Markdown 源码模式与代码文件统一保持靠左全宽显示 */}
       <div
         ref={containerRef}
-        className={`am-editor-host min-h-0 flex-1 bg-editor ${isMarkdownFile(activePath ?? "") ? "" : "am-code-left"}`}
+        className="am-editor-host am-code-left min-h-0 min-w-0 flex-1 bg-editor"
         data-testid="code-host"
       />
     </div>

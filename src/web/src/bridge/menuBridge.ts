@@ -18,6 +18,10 @@ import { invoke, isTauri } from "@/bridge/ipc";
 import { applyTheme, getAllThemes } from "@/theme/registry";
 import { renderMarkdown } from "@/components/editor/preview";
 import { getEditorView } from "@/components/editor/codemirror/EditorHost";
+import { copySelectionAs } from "@/components/editor/selectionCopy";
+import { insertImagePaths, insertImageFilesDataUri, insertAtCursor } from "@/components/editor/imageInsert";
+import { readClipboardText } from "@/bridge/clipboard";
+import { useUpdater } from "@/stores/updater";
 import * as EC from "@/components/editor/editorCommands";
 
 declare global {
@@ -222,7 +226,6 @@ function deleteBlock() {
 }
 
 async function copyAs(kind: string) {
-  const { copySelectionAs } = await import("@/components/editor/selectionCopy");
   if (kind === "markdown") await copySelectionAs("markdown");
   else if (kind === "plain") await copySelectionAs("plain");
   else if (kind === "html-source") await copySelectionAs("html");
@@ -267,7 +270,6 @@ export function installMenuBridge() {
       input.onchange = async () => {
         const files = [...(input.files ?? [])];
         if (!files.length) return;
-        const { insertImagePaths, insertImageFilesDataUri, insertAtCursor } = await import("@/components/editor/imageInsert");
         const paths = files.map((f) => (f as File & { path?: string }).path).filter((p): p is string => Boolean(p));
         const md = paths.length === files.length ? await insertImagePaths(paths) : await insertImageFilesDataUri(files);
         insertAtCursor(md);
@@ -448,7 +450,6 @@ export function installMenuBridge() {
     copyAsPlainText: () => copyAs("plain"),
     copyAsSemanticHTML: () => copyAs("semantic-html"),
     pasteAsPlain: async () => {
-      const { readClipboardText } = await import("@/bridge/clipboard");
       const text = await readClipboardText();
       if (text == null) { ui().toast("无法读取剪贴板", "danger"); return; }
       const v = getEditorView();
@@ -521,7 +522,7 @@ export function installMenuBridge() {
           return ws().openFile(p).catch(() => ui().toast("文档不可用", "info"));
         }
         case "setting.checkUpdates":
-          return import("@/bridge/updater").then(({ runCheckForUpdates }) => runCheckForUpdates(true));
+          return useUpdater.getState().checkForUpdates(true);
         case "welcome.show":
           return window.File.megaMenu.showWelcome();
         default:

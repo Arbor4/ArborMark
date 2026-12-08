@@ -164,7 +164,8 @@ export async function checkUpdateFromGitHub(): Promise<UpdateInfo> {
   return fetchFromBrowserApi(includeBeta);
 }
 
-export async function runCheckForUpdates(interactive = true) {
-  const { useUpdater } = await import("@/stores/updater");
+import { useUpdater } from "@/stores/updater";
+
+export function runCheckForUpdates(interactive = true) {
   return useUpdater.getState().checkForUpdates(interactive);
 }

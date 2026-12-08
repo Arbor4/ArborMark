@@ -1,3 +1,6 @@
+import { invoke as tauriInvoke } from "@tauri-apps/api/core";
+import { listen as tauriListen } from "@tauri-apps/api/event";
+
 /**
  * Tauri IPC 封装。
  * - Tauri 环境：走 @tauri-apps/api 的 invoke / event；
@@ -15,18 +18,6 @@ export function isTauri(): boolean {
   return typeof window !== "undefined" && Boolean(window.__TAURI_INTERNALS__);
 }
 
-type InvokeFn = (cmd: string, args?: Record<string, unknown>) => Promise<unknown>;
-
-let tauriInvoke: InvokeFn | null = null;
-
-async function loadInvoke(): Promise<InvokeFn> {
-  if (!tauriInvoke) {
-    const mod = await import("@tauri-apps/api/core");
-    tauriInvoke = mod.invoke as InvokeFn;
-  }
-  return tauriInvoke;
-}
-
 /**
  * 统一调用入口。通道名沿用后端 ipc_invoke 的 channel 约定：
  * invoke("fs.readFile", { path }) → ipc_invoke(channel="fs.readFile", payload={path})
@@ -36,8 +27,7 @@ export async function invoke<T = unknown>(
   payload: Record<string, unknown> = {},
 ): Promise<T> {
   if (isTauri()) {
-    const fn = await loadInvoke();
-    return (await fn("ipc_invoke", { channel, payload })) as T;
+    return (await tauriInvoke("ipc_invoke", { channel, payload })) as T;
   }
   const { mockInvoke } = await import("./mockFs");
   return mockInvoke(channel, payload) as Promise<T>;
@@ -49,7 +39,5 @@ export async function listen<T = unknown>(
   handler: (payload: T) => void,
 ): Promise<() => void> {
   if (!isTauri()) return () => {};
-  const { listen: tauriListen } = await import("@tauri-apps/api/event");
-  const un = await tauriListen<T>(event, (e) => handler(e.payload));
-  return un;
+  return tauriListen<T>(event, (e) => handler(e.payload));
 }

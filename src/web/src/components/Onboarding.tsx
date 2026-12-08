@@ -186,9 +186,9 @@ function StepDemo({ step }: { step: number }) {
   );
 }
 
-export function Onboarding() {
+export function Onboarding({ forceOpen = false, onClose }: { forceOpen?: boolean; onClose?: () => void } = {}) {
   const { lang, t } = useLang();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(forceOpen);
   const [step, setStep] = useState(0);
   const celeb = useRef<CelebrationHandle>(null);
   const fired = useRef(false);
@@ -198,11 +198,17 @@ export function Onboarding() {
   const themes = getAllThemes();
 
   useEffect(() => {
-    try { setOpen(localStorage.getItem(LS_KEY) !== "1"); } catch { setOpen(false); }
+    if (forceOpen) {
+      fired.current = false;
+      setStep(0);
+      setOpen(true);
+    } else {
+      try { setOpen(localStorage.getItem(LS_KEY) !== "1"); } catch { setOpen(false); }
+    }
     const reopen = () => { fired.current = false; setStep(0); setOpen(true); };
     window.addEventListener("am:onboarding", reopen);
     return () => window.removeEventListener("am:onboarding", reopen);
-  }, []);
+  }, [forceOpen]);
 
   useEffect(() => {
     if (open && step === STEPS.length - 1 && !fired.current) {
@@ -216,6 +222,7 @@ export function Onboarding() {
   const finish = () => {
     try { localStorage.setItem(LS_KEY, "1"); } catch { /* ignore */ }
     setOpen(false);
+    onClose?.();
   };
   const s = STEPS[step];
   const content = lang === "en" ? s.en : s.zh;

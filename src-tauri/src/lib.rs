@@ -211,7 +211,7 @@ pub fn run() {
                     std::thread::sleep(std::time::Duration::from_millis(1500));
                     if let Some(window) = opener.get_webview_window("main") {
                         if let Ok(literal) = serde_json::to_string(&file) {
-                            let _ = window.eval(&format!(
+                            let _ = window.eval(format!(
                                 "if (typeof window.__arborOpenPath === 'function') {{ window.__arborOpenPath({literal}); }}"
                             ));
                         }
@@ -322,7 +322,7 @@ fn handle_opened(app: &tauri::AppHandle, urls: Vec<tauri::Url>) {
                 let _ = window.show();
                 let _ = window.set_focus();
                 if let Ok(literal) = serde_json::to_string(path) {
-                    let _ = window.eval(&format!(
+                    let _ = window.eval(format!(
                         "if (typeof window.__arborOpenPath === 'function') {{ window.__arborOpenPath({literal}); }} else {{ window.__pendingArborOpen = {literal}; }}"
                     ));
                 }

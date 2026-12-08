@@ -1,8 +1,8 @@
 import { create } from "zustand";
 import { fs, pathUtil, type FsEntry } from "@/bridge/fs";
 import { t } from "@/bridge/i18n";
-import { isTauri } from "@/bridge/ipc";
-import { MOCK_ROOT } from "@/bridge/mockFs";
+import { invoke, isTauri } from "@/bridge/ipc";
+const MOCK_WORKSPACE_ROOT = "/Users/arbor/Notes";
 import { getPreviewKind } from "@/components/editor/codemirror/codeLanguage";
 import { useUi } from "./ui";
 
@@ -325,9 +325,9 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
       }
       return;
     }
-    await get().openFolder(MOCK_ROOT);
+    await get().openFolder(MOCK_WORKSPACE_ROOT);
     // 浏览器演示：直接打开欢迎文档
-    const welcome = pathUtil.join(MOCK_ROOT, "欢迎.md");
+    const welcome = pathUtil.join(MOCK_WORKSPACE_ROOT, "欢迎.md");
     await get().openFile(welcome);
     get().selectOnly(welcome);
   }),
@@ -586,12 +586,10 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
     set({ content: text, dirty });
     if (dirty && activePath && !activePath.startsWith("help://")) {
       if (isTauri()) {
-        import("@/bridge/ipc").then(({ invoke }) => {
-          invoke("setting.saveUnsavedDraft", {
-            name: pathUtil.name(activePath) || "autosave-draft.md",
-            content: text,
-          }).catch(() => {});
-        });
+        invoke("setting.saveUnsavedDraft", {
+          name: pathUtil.name(activePath) || "autosave-draft.md",
+          content: text,
+        }).catch(() => {});
       }
       try {
         localStorage.setItem("arbor.latest_draft", JSON.stringify({ name: pathUtil.name(activePath), content: text }));
@@ -671,7 +669,6 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
         let targetPath = activePath;
         if (targetPath.startsWith("untitled://")) {
           if (!isTauri()) return true;
-          const { invoke } = await import("@/bridge/ipc");
           const defaultName = targetPath.replace(/^untitled:\/\//, "") || "未命名.md";
           const res = await invoke<{ canceled: boolean; filePath: string | null }>("dialog.showSaveDialog", {
             title: "保存文档",

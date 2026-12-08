@@ -138,6 +138,7 @@ export const DEFAULT_PREFS: Record<string, boolean | string | number> = {
   autoPairMarkdown: true,
   spellcheck: false,
   lineWrapping: true,
+  sourceLineWrapping: false,
   copyCutWholeLine: true,
   copyMarkdownByDefault: false,
   zoomOnScroll: true,

@@ -1,18 +1,19 @@
-import { useState, useEffect } from "react";
+import { lazy, Suspense, useState, useEffect } from "react";
 import { useWorkspace } from "@/stores/workspace";
 import { useUi } from "@/stores/ui";
 import { MilkdownEditor, syntaxSignature } from "./milkdown/MilkdownEditor";
-import { CodeEditor } from "./codemirror/CodeEditor";
 import { isMarkdownFile, getPreviewKind } from "./codemirror/codeLanguage";
-import { FilePreview } from "./FilePreview";
 import { pathUtil } from "@/bridge/fs";
-import { TablePicker } from "./TablePicker";
-import { ImageInsertDialog } from "./ImageInsertDialog";
 import { SelectionSearchBubble } from "../SelectionSearchBubble";
 import { LinkEditBubble } from "../LinkEditBubble";
 import { FindInFile } from "../FindInFile";
 import { refreshOutlineSync, resetOutlineSync } from "./outlineSync";
 import { Tooltip } from "../common";
+
+const CodeEditor = lazy(() => import("./codemirror/CodeEditor").then((m) => ({ default: m.CodeEditor })));
+const FilePreview = lazy(() => import("./FilePreview").then((m) => ({ default: m.FilePreview })));
+const TablePicker = lazy(() => import("./TablePicker").then((m) => ({ default: m.TablePicker })));
+const ImageInsertDialog = lazy(() => import("./ImageInsertDialog").then((m) => ({ default: m.ImageInsertDialog })));
 import {
   Bold,
   Italic,
@@ -116,13 +117,15 @@ export function EditorArea() {
         <span className="relative shrink-0">
           {tool(`${t("toolbar.table")} ${formatShortcut("Alt+T")}`, <Table2 size={14} />, () => setPickerOpen((o) => !o), pickerOpen)}
           {pickerOpen && (
-            <TablePicker
-              onPick={(r, c) => {
-                toolbar.table(r, c);
-                setPickerOpen(false);
-              }}
-              onClose={() => setPickerOpen(false)}
-            />
+            <Suspense fallback={null}>
+              <TablePicker
+                onPick={(r, c) => {
+                  toolbar.table(r, c);
+                  setPickerOpen(false);
+                }}
+                onClose={() => setPickerOpen(false)}
+              />
+            </Suspense>
           )}
         </span>
         {tool(t("toolbar.hr"), <Minus size={14} />, () => toolbar.hr())}
@@ -137,7 +140,11 @@ export function EditorArea() {
       <FindInFile />
       <SelectionSearchBubble />
       <LinkEditBubble />
-      <ImageInsertDialog open={imgOpen} onClose={() => setImgOpen(false)} />
+      {imgOpen && (
+        <Suspense fallback={null}>
+          <ImageInsertDialog open={imgOpen} onClose={() => setImgOpen(false)} />
+        </Suspense>
+      )}
 
       {/* 右键/菜单触发的表格尺寸 picker：浮动锚点，视口内夹紧 */}
       {pickerPos && (
@@ -148,25 +155,29 @@ export function EditorArea() {
             top: Math.min(Math.max(pickerPos.y, 8), window.innerHeight - 360),
           }}
         >
-          <TablePicker
-            onPick={(r, c) => {
-              toolbar.table(r, c);
-              setPickerPos(null);
-            }}
-            onClose={() => setPickerPos(null)}
-          />
+          <Suspense fallback={null}>
+            <TablePicker
+              onPick={(r, c) => {
+                toolbar.table(r, c);
+                setPickerPos(null);
+              }}
+              onClose={() => setPickerPos(null)}
+            />
+          </Suspense>
         </div>
       )}
 
       {/* 内容：图片/PDF=预览；md 编辑=Milkdown 原位 WYSIWYG；源码/代码=统一 CodeEditor */}
       <div className="relative min-h-0 flex-1" onContextMenu={previewKind ? undefined : ctxMenu.onContextMenu}>
-        {previewKind ? (
-          <FilePreview path={activePath!} kind={previewKind} />
-        ) : !isCodeFile && mode === "edit" ? (
-          <MilkdownEditor key={milkdownKey} />
-        ) : (
-          <CodeEditor />
-        )}
+        <Suspense fallback={null}>
+          {previewKind ? (
+            <FilePreview path={activePath!} kind={previewKind} />
+          ) : !isCodeFile && mode === "edit" ? (
+            <MilkdownEditor key={milkdownKey} />
+          ) : (
+            <CodeEditor />
+          )}
+        </Suspense>
       </div>
       {!previewKind && ctxMenu.menu}
     </main>

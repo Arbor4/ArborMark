@@ -52,7 +52,7 @@ const SEARCH_INDEX: { tab: string; title: string; keys: string }[] = [
   { tab: "file", title: "大文件打开提示 / 阈值 (KB / MB)", keys: "large file size limit warn sql kb mb 大文件 提示 阈值" },
   { tab: "editor", title: "缩进宽度 / 自动配对 / 拼写检查", keys: "indent tab autopair bracket markdown spellcheck 缩进 配对 拼写" },
   { tab: "editor", title: "复制 Markdown / 复制整行 / 默认换行符 EOL", keys: "copy markdown whole line lf crlf eol 复制 换行符" },
-  { tab: "editor", title: "自动换行 / 行号 / 打字机 / 专注 / 只读", keys: "wrap line numbers typewriter focus readonly 打字机 专注 只读" },
+  { tab: "editor", title: "自动换行 / 源码换行 / 行号 / 打字机 / 专注 / 只读", keys: "wrap line numbers source code typewriter focus readonly 自动换行 源码换行 横向滚动条 行号 打字机 专注 只读" },
   { tab: "image", title: "插入图片规则 / 复制目录 / 网络图片 / YAML", keys: "image insert assets copy network yaml 图片 插入" },
   { tab: "image", title: "相对路径 / ./ 前缀 / URL 转义 / 图床 PicGo", keys: "relative path escape alt upload picgo 图床 上传" },
   { tab: "markdown", title: "无序列表符号 / 扩展语法 / 链接识别", keys: "bullet list linkify math highlight superscript subscript diagram alert emoji html" },

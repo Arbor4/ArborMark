@@ -307,7 +307,7 @@ const ZH2EN: Record<string, string> = {
   "当前已记录 {n} 个历史目录": "{n} recent folders recorded", "暂无历史记录": "No recent history",
   "默认缩进与输入辅助": "Default indent & input assistance", "2 空格": "2 spaces", "4 空格": "4 spaces",
   "复制与换行": "Copy & line endings", "保存文档时采用的行尾序列": "Line ending sequence used when saving files",
-  "显示与写作模式": "Display & writing modes", "源码模式与代码文件中显示行号": "Show line numbers in source and code files",
+  "显示与写作模式": "Display & writing modes", "源码与代码自动换行": "Wrap lines in source & code mode", "在 Markdown 源码模式与代码文件中自动折行，关闭时保留横向滚动条": "Soft-wrap long lines in Markdown source and code files; show horizontal scrollbar when off", "源码模式与代码文件中显示行号": "Show line numbers in source and code files",
   "输入或移动光标时尽量保持在视口垂直居中": "Keep the caret vertically centered in the viewport",
   "插入图片时": "When inserting images", "浏览": "Browse", "图片语法与路径": "Image syntax & paths",
   "图床与说明": "Image hosting & notes", "上传服务": "Uploader",

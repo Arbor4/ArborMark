@@ -399,6 +399,12 @@ export function EditorSettings() {
           label={t("自动换行")}
           hint={t("长行软换行而非横向滚动")}
         />
+        <PrefSwitch
+          k="sourceLineWrapping"
+          label={t("源码与代码自动换行")}
+          hint={t("在 Markdown 源码模式与代码文件中自动折行，关闭时保留横向滚动条")}
+          def={false}
+        />
         <Row
           label={t("显示行号")}
           hint={t("源码模式与代码文件中显示行号")}

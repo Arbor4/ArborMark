@@ -533,10 +533,9 @@ fn compute_file_sha256(path: &Path) -> Option<String> {
             return None;
         }
         let text = String::from_utf8_lossy(&out.stdout);
-        return text
-            .split_whitespace()
+        text.split_whitespace()
             .next()
-            .map(|s| s.to_ascii_lowercase());
+            .map(|s| s.to_ascii_lowercase())
     }
     #[cfg(target_os = "linux")]
     {
@@ -548,10 +547,9 @@ fn compute_file_sha256(path: &Path) -> Option<String> {
             return None;
         }
         let text = String::from_utf8_lossy(&out.stdout);
-        return text
-            .split_whitespace()
+        text.split_whitespace()
             .next()
-            .map(|s| s.to_ascii_lowercase());
+            .map(|s| s.to_ascii_lowercase())
     }
     #[cfg(windows)]
     {
@@ -574,7 +572,7 @@ fn compute_file_sha256(path: &Path) -> Option<String> {
                 return Some(clean.to_ascii_lowercase());
             }
         }
-        return None;
+        None
     }
     #[cfg(not(any(target_os = "macos", target_os = "linux", windows)))]
     {

@@ -4,6 +4,7 @@ import App from "./App";
 import { installMenuBridge } from "./bridge/menuBridge";
 import { initMenuStateSync } from "./bridge/menuState";
 import { ErrorBoundary } from "./components/ErrorBoundary";
+import { invoke } from "./bridge/ipc";
 import "./styles/app.css";
 
 // 全局错误捕获：控制台 + （桌面端）落盘 /tmp/am-web-error.log，便于定位 webview 崩溃。
@@ -12,12 +13,10 @@ function report(kind: string, msg: string, stack?: string) {
   try {
     const w = window as unknown as { __TAURI_INTERNALS__?: unknown };
     if (w.__TAURI_INTERNALS__) {
-      import("./bridge/ipc").then(({ invoke }) =>
-        invoke("fs.writeFile", {
-          path: "/tmp/am-web-error.log",
-          content: `[${new Date().toISOString()}] ${kind}: ${msg}\n${stack || ""}\n`,
-        }).catch(() => {}),
-      );
+      invoke("fs.writeFile", {
+        path: "/tmp/am-web-error.log",
+        content: `[${new Date().toISOString()}] ${kind}: ${msg}\n${stack || ""}\n`,
+      }).catch(() => {});
     }
   } catch {
     /* ignore */

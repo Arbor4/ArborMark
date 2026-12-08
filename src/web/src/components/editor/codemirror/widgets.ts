@@ -6,6 +6,7 @@
 import { EditorView, WidgetType } from "@codemirror/view";
 import hljs from "highlight.js/lib/common";
 import katex from "katex";
+import mermaid from "mermaid";
 import "katex/dist/katex.min.css";
 import { renderMarkdown } from "../preview";
 import { resolveImageSrc, ensureImageConverter, MAGNIFIER_SVG } from "../imageSrc";
@@ -300,17 +301,9 @@ export class ImageWidget extends WidgetType {
 
 /* ── Mermaid 图表（异步渲染 + SVG 缓存 + 降级） ──────────────────────────── */
 
-let mermaidPromise: Promise<typeof import("mermaid").default> | null = null;
 let mermaidReady = false;
 const mermaidSvgCache = new Map<string, string>();
 const mermaidFailed = new Set<string>();
-
-function loadMermaid() {
-  if (!mermaidPromise) {
-    mermaidPromise = import("mermaid").then((m) => m.default);
-  }
-  return mermaidPromise;
-}
 
 /** 当前主题签名：主题切换后图表需以新配色重渲染。 */
 function themeSignature(): string {
@@ -390,8 +383,7 @@ function renderMermaid(code: string): Promise<string> {
   if (mermaidFailed.has(key)) return Promise.reject(new Error("cached failure"));
   const dark = document.documentElement.getAttribute("data-theme-mode") === "dark";
   const sig = themeSignature();
-  return loadMermaid()
-    .then((mermaid) => {
+  return Promise.resolve().then(() => {
       // 主题变化或首次：以当前主题 token 重新初始化
       if (!mermaidReady || mermaidLastSig !== sig) {
         mermaid.initialize({

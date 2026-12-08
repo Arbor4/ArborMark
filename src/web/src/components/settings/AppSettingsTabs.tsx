@@ -29,7 +29,6 @@ import {
   formatCombo,
 } from "@/bridge/shortcuts";
 import { CelebrationLayer, type CelebrationHandle } from "./Celebration";
-import { showOnboarding } from "../Onboarding";
 import { useLang } from "@/bridge/i18n";
 import { invoke, isTauri } from "@/bridge/ipc";
 import { Switch } from "../common";
@@ -556,7 +555,7 @@ export function AboutSettings() {
       </p>
       <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
         <button
-          onClick={() => showOnboarding()}
+          onClick={() => window.dispatchEvent(new CustomEvent("am:onboarding"))}
           className="flex items-center gap-1.5 rounded-md border border-line px-3 py-1.5 text-[12px] text-ink-secondary transition-colors hover:bg-hover hover:text-ink"
         >
           <Compass size={13} /> {t("about.reopen")}

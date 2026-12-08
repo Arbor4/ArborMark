@@ -24,18 +24,21 @@ export default defineConfig({
     rollupOptions: {
       output: {
         manualChunks(id) {
-          if (!id.includes("node_modules")) return;
-          if (id.includes("@milkdown/")) return "milkdown";
-          if (id.includes("@codemirror/") || id.includes("@lezer/")) return "editor";
+          const nmIdx = id.lastIndexOf("node_modules/");
+          if (nmIdx === -1) return;
+          const pkg = id.slice(nmIdx + "node_modules/".length);
+          if (pkg.startsWith("katex/")) return "katex";
+          if (pkg.startsWith("highlight.js/")) return "hljs";
+          if (pkg.startsWith("mermaid/dist/mermaid.core")) return "mermaid-core";
+          if (pkg.startsWith("@milkdown/") || pkg.startsWith("prosemirror-")) return "milkdown";
+          if (pkg.startsWith("@codemirror/") || pkg.startsWith("@lezer/")) return "editor";
+          if (pkg.startsWith("markdown-it") || pkg.startsWith("dompurify/")) return "preview";
+          if (pkg.startsWith("lucide-react/")) return "icons";
           if (
-            id.includes("markdown-it") ||
-            id.includes("dompurify") ||
-            id.includes("katex") ||
-            id.includes("highlight.js")
+            pkg.startsWith("react-dom/") ||
+            pkg.startsWith("react/") ||
+            pkg.startsWith("zustand/")
           ) {
-            return "preview";
-          }
-          if (id.includes("react-dom") || id.includes("/react/") || id.includes("/zustand/")) {
             return "react";
           }
         },

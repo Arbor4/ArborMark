@@ -1,7 +1,9 @@
-import { useEffect } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import { useUi } from "@/stores/ui";
 import { useWorkspace } from "@/stores/workspace";
 import { useSearch } from "@/stores/search";
+import { useLightbox } from "@/stores/lightbox";
+import { useUpdater } from "@/stores/updater";
 import { initThemes } from "@/theme/registry";
 import { ActivityBar, Sidebar, StatusBar, useFocusRefresh } from "@/components/layout";
 import { installOutlineSync } from "@/components/editor/outlineSync";
@@ -10,25 +12,45 @@ import { installFindSync } from "@/components/editor/findSync";
 import { useFind } from "@/stores/find";
 import { FilePanel } from "@/components/files/FilePanel";
 import { OutlinePanel } from "@/components/outline/OutlinePanel";
-import { GlobalSearchModal } from "@/components/GlobalSearchModal";
 import { EditorArea } from "@/components/editor/EditorArea";
 import { stylize } from "@/components/editor/editorCommands";
-import { SettingsPanel } from "@/components/settings/SettingsPanel";
-import { QuickOpen } from "@/components/QuickOpen";
-import { ImageLightbox } from "@/components/ImageLightbox";
-import { Onboarding } from "@/components/Onboarding";
-import { UpdateModal } from "@/components/UpdateModal";
 import { ConfirmDialog, Toasts } from "@/components/common";
 import { isTauri, invoke, listen } from "@/bridge/ipc";
 import { fs, pathUtil } from "@/bridge/fs";
+import { toClientPoint, sidebarElementAt, dragSession } from "@/components/files/dragSession";
 import { getShortcutCombo, matchesCombo } from "@/bridge/shortcuts";
+
+const SettingsPanel = lazy(() => import("@/components/settings/SettingsPanel").then((m) => ({ default: m.SettingsPanel })));
+const QuickOpen = lazy(() => import("@/components/QuickOpen").then((m) => ({ default: m.QuickOpen })));
+const GlobalSearchModal = lazy(() => import("@/components/GlobalSearchModal").then((m) => ({ default: m.GlobalSearchModal })));
+const ImageLightbox = lazy(() => import("@/components/ImageLightbox").then((m) => ({ default: m.ImageLightbox })));
+const Onboarding = lazy(() => import("@/components/Onboarding").then((m) => ({ default: m.Onboarding })));
+const UpdateModal = lazy(() => import("@/components/UpdateModal").then((m) => ({ default: m.UpdateModal })));
 
 export default function App() {
   const panel = useUi((s) => s.panel);
   const railVisible = useUi((s) => s.railVisible);
+  const settingsOpen = useUi((s) => s.settingsOpen);
+  const quickOpenOpen = useUi((s) => s.quickOpenOpen);
+  const globalSearchOpen = useUi((s) => s.globalSearchOpen);
+  const lightboxOpen = useLightbox((s) => s.open);
+  const updateModalOpen = useUpdater((s) => s.modalOpen);
+  const [onboardingMode, setOnboardingMode] = useState<"closed" | "auto" | "manual">(() => {
+    try {
+      return localStorage.getItem("arbor.onboarded") !== "1" ? "auto" : "closed";
+    } catch {
+      return "closed";
+    }
+  });
   const activePath = useWorkspace((s) => s.activePath);
   const dirty = useWorkspace((s) => s.dirty);
   useFocusRefresh();
+
+  useEffect(() => {
+    const onShow = () => setOnboardingMode("manual");
+    window.addEventListener("am:onboarding", onShow);
+    return () => window.removeEventListener("am:onboarding", onShow);
+  }, []);
 
   /* 文件状态只体现在窗口标题：未保存加 ● 前缀（状态栏不展示） */
   useEffect(() => {
@@ -68,9 +90,7 @@ export default function App() {
   useEffect(() => {
     const timer = setTimeout(() => {
       if (useUi.getState().prefs.autoCheckUpdate === false) return;
-      import("@/bridge/updater")
-        .then(({ runCheckForUpdates }) => runCheckForUpdates(false))
-        .catch(() => {});
+      useUpdater.getState().checkForUpdates(false).catch(() => {});
     }, 2500);
     return () => clearTimeout(timer);
   }, []);
@@ -150,11 +170,9 @@ export default function App() {
         if (ws.rootPath) ws.createFile(ws.rootPath);
       } else if (hit("file.openFolder")) {
         e.preventDefault();
-        import("@/bridge/fs").then(({ fs }) =>
-          fs.openFolderDialog().then((r) => {
-            if (!r.canceled && r.filePaths[0]) ws.openFolder(r.filePaths[0]);
-          }),
-        );
+        fs.openFolderDialog().then((r) => {
+          if (!r.canceled && r.filePaths[0]) ws.openFolder(r.filePaths[0]);
+        });
       } else if (hit("file.save")) {
         e.preventDefault();
         ws.save().then((ok) => ok && ui.toast("已保存", "success"));
@@ -247,9 +265,6 @@ export default function App() {
       getCurrentWebviewWindow()
         .onDragDropEvent(async (event) => {
           if (event.payload.type !== "drop") return;
-          const { toClientPoint, sidebarElementAt, dragSession } = await import(
-            "@/components/files/dragSession"
-          );
           const pt = toClientPoint(event.payload.position);
           // 若拖放到侧边栏，或属于侧边栏内部拖拽移动，由 FilePanel 统一处理，此处不接管全局切换工作区
           if (
@@ -350,12 +365,19 @@ export default function App() {
           <StatusBar />
         </div>
       </div>
-      <SettingsPanel />
-      <QuickOpen />
-      <GlobalSearchModal />
-      <ImageLightbox />
-      <Onboarding />
-      <UpdateModal />
+      <Suspense fallback={null}>
+        {settingsOpen && <SettingsPanel />}
+        {quickOpenOpen && <QuickOpen />}
+        {globalSearchOpen && <GlobalSearchModal />}
+        {lightboxOpen && <ImageLightbox />}
+        {onboardingMode !== "closed" && (
+          <Onboarding
+            forceOpen={onboardingMode === "manual"}
+            onClose={() => setOnboardingMode("closed")}
+          />
+        )}
+        {updateModalOpen && <UpdateModal />}
+      </Suspense>
       <ConfirmDialog />
       <Toasts />
     </div>
