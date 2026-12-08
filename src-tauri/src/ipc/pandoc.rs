@@ -19,6 +19,7 @@ fn resolve_pandoc_bin(custom_path: Option<&str>) -> String {
 }
 
 fn new_pandoc_cmd(bin: &str) -> std::process::Command {
+    #[allow(unused_mut)]
     let mut cmd = std::process::Command::new(bin);
     #[cfg(windows)]
     {

@@ -158,8 +158,11 @@ export const codeBlockNodeView = $view(codeBlockSchema.node, () => (initialNode,
 
   const posOf = () => (typeof getPos === "function" ? getPos() : undefined);
 
+  let lastLineCount = -1;
   const syncGutter = () => {
     const count = Math.max(1, node.textContent.split("\n").length);
+    if (count === lastLineCount) return;
+    lastLineCount = count;
     let html = "";
     for (let i = 1; i <= count; i++) html += `<span>${i}</span>`;
     gutter.innerHTML = html;
@@ -497,7 +500,8 @@ function isWholeBlock(n: ProseNode): boolean {
 /**
  * 代码块逃逸与删除：
  * - 末行↓ / 首行↑ 跳出到相邻块（无则补 paragraph）；
- * - 空代码块按 Backspace/Delete 直接删除；非空代码块行首 Backspace 解包为 paragraph（保留文本）；
+ * - 代码块删除：仅当只剩单行且为空，或光标位于首行行首且全块无内容（仅换行/空白）时删除代码块；
+ *   多行内按 Backspace/Delete 优先逐个删除空换行；非空代码块行首 Backspace 解包为 paragraph（保留文本）；
  *   NodeSelection 选中整块、文本块行首/行尾紧邻整块时，删除键整块移除；
  *   首行空行 Backspace / 末尾空行 Delete 删除空行本身（唯一段落保留）；
  * - 点击块旁空白（表格右侧 / 块间 / 末尾下方）光标落到下一行行首（无则补空行），
@@ -586,18 +590,71 @@ export function placeBlockCaret(view: EditorView, x: number, y: number): boolean
   return true;
 }
 
+/** 强制刷新代码编辑区 DOM 光标几何位置，避免 WebKit/Safari 换行后视觉光标滞留上一行。 */
+function refreshCodeCaret(codeEl: HTMLElement) {
+  const domSel = document.getSelection();
+  if (!domSel || !domSel.isCollapsed || !domSel.focusNode || !codeEl.contains(domSel.focusNode)) {
+    return;
+  }
+  const node = domSel.focusNode;
+  const offset = domSel.focusOffset;
+  // 先触发同步布局使新行盒与 trailingBreak 生效，再重建选区 Range 迫使 WebKit 立即重绘光标
+  void codeEl.getBoundingClientRect();
+  try {
+    const range = document.createRange();
+    range.setStart(node, offset);
+    range.collapse(true);
+    domSel.removeAllRanges();
+    domSel.addRange(range);
+  } catch {
+    /* ignore */
+  }
+}
+
 export const codeBlockEscapePlugin = $prose(
   () =>
     new Plugin({
       view: () => ({
-        update: (editorView) => {
+        update: (editorView, prevState) => {
           const sel = editorView.state.selection;
           if (!(sel instanceof TextSelection)) return;
           const { $from, $to } = sel;
           if (!$from.sameParent($to) || $from.parent.type.name !== "code_block") return;
           const cbDom = editorView.nodeDOM($from.before($from.depth));
-          if (cbDom instanceof HTMLElement && !cbDom.classList.contains("am-codeblock-editing")) {
+          if (!(cbDom instanceof HTMLElement)) return;
+          if (!cbDom.classList.contains("am-codeblock-editing")) {
             cbDom.dispatchEvent(new CustomEvent("am-codeblock-enter"));
+            return;
+          }
+          if (
+            prevState &&
+            !prevState.doc.eq(editorView.state.doc) &&
+            sel.empty &&
+            !editorView.composing &&
+            editorView.hasFocus()
+          ) {
+            const codeEl = cbDom.querySelector("pre.am-codeblock-edit > code");
+            const domSel = document.getSelection();
+            if (
+              codeEl instanceof HTMLElement &&
+              domSel &&
+              domSel.isCollapsed &&
+              domSel.focusNode &&
+              codeEl.contains(domSel.focusNode)
+            ) {
+              const node = domSel.focusNode;
+              const offset = domSel.focusOffset;
+              const afterNewline =
+                node === codeEl ||
+                (node.nodeType === Node.TEXT_NODE && offset > 0 && node.nodeValue?.[offset - 1] === "\n");
+              const prevParent = prevState.selection.$from.parent;
+              const lineCountChanged =
+                prevParent.type.name === "code_block" &&
+                prevParent.textContent.split("\n").length !== $from.parent.textContent.split("\n").length;
+              if (afterNewline || lineCountChanged) {
+                refreshCodeCaret(codeEl);
+              }
+            }
           }
         },
       }),
@@ -801,19 +858,30 @@ export const codeBlockEscapePlugin = $prose(
           const offset = $from.parentOffset;
 
           if (isDelete) {
-            const isEmpty = text.trim() === "";
+            const from = sel.from;
+            const hasContent = text.replace(/\s+/g, "").length > 0;
+            const isSingleEmptyLine = text === "";
             const atStart = offset === 0;
-            if (isEmpty || (key === "Backspace" && atStart)) {
-              const tr = view.state.tr;
-              if (isEmpty) {
-                tr.replaceWith(cbPos, cbPos + cb.nodeSize, para());
-              } else {
-                const nodes = text.split("\n").map((l) =>
-                  view.state.schema.nodes.paragraph.create(null, l ? view.state.schema.text(l) : undefined),
-                );
-                tr.replaceWith(cbPos, cbPos + cb.nodeSize, nodes);
-              }
+            if (isSingleEmptyLine || (key === "Backspace" && atStart && !hasContent)) {
+              const tr = view.state.tr.replaceWith(cbPos, cbPos + cb.nodeSize, para());
               view.dispatch(tr.setSelection(TextSelection.near(tr.doc.resolve(cbPos + 1), 1)).scrollIntoView());
+              return true;
+            }
+            if (key === "Backspace" && atStart) {
+              const nodes = text.split("\n").map((l) =>
+                view.state.schema.nodes.paragraph.create(null, l ? view.state.schema.text(l) : undefined),
+              );
+              const tr = view.state.tr.replaceWith(cbPos, cbPos + cb.nodeSize, nodes);
+              view.dispatch(tr.setSelection(TextSelection.near(tr.doc.resolve(cbPos + 1), 1)).scrollIntoView());
+              return true;
+            }
+            // 多行内紧邻换行符时直接通过 ProseMirror 事务逐行删除，避免 WebKit 原生删除 trailing <br> 异常
+            if (key === "Backspace" && offset > 0 && text[offset - 1] === "\n") {
+              view.dispatch(view.state.tr.delete(from - 1, from).scrollIntoView());
+              return true;
+            }
+            if (key === "Delete" && offset < text.length && text[offset] === "\n") {
+              view.dispatch(view.state.tr.delete(from, from + 1).scrollIntoView());
               return true;
             }
             return false;
