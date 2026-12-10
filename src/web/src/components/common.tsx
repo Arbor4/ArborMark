@@ -16,29 +16,58 @@ export function Tooltip({
   side?: "bottom" | "right" | "top";
 }) {
   const [show, setShow] = useState(false);
-  const [pos, setPos] = useState({ x: 0, y: 0 });
-  const [effSide, setEffSide] = useState<"bottom" | "right" | "top">(side);
+  const [pos, setPos] = useState({ x: -9999, y: -9999 });
   const ref = useRef<HTMLSpanElement>(null);
-  const timer = useRef<ReturnType<typeof setTimeout>>(null);
+  const tipRef = useRef<HTMLSpanElement>(null);
+  const timer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const enter = () => {
+    if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(() => {
-      const rect = ref.current?.getBoundingClientRect();
-      if (!rect) return;
-      let s = side;
-      if (s === "top" && rect.top < 40) s = "bottom";
-      else if (s === "bottom" && rect.bottom + 34 > window.innerHeight) s = "top";
-      const x = s === "right" ? rect.right + 8 : rect.left + rect.width / 2;
-      const y = s === "bottom" ? rect.bottom + 8 : s === "top" ? rect.top - 8 : rect.top + rect.height / 2;
-      setEffSide(s);
-      setPos({ x: Math.max(70, Math.min(x, window.innerWidth - 70)), y });
       setShow(true);
-    }, 420);
+    }, 320);
   };
   const leave = () => {
-    if (timer.current) clearTimeout(timer.current);
+    if (timer.current) {
+      clearTimeout(timer.current);
+      timer.current = null;
+    }
     setShow(false);
   };
+
+  useEffect(() => () => {
+    if (timer.current) clearTimeout(timer.current);
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!show) return;
+    const trigger = ref.current;
+    const tip = tipRef.current;
+    if (!trigger || !tip) return;
+    const rect = trigger.getBoundingClientRect();
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const tipW = tip.offsetWidth;
+    const tipH = tip.offsetHeight;
+    const margin = 8;
+
+    let s = side;
+    if (s === "top" && rect.top - tipH - 8 < margin) s = "bottom";
+    else if (s === "bottom" && rect.bottom + tipH + 8 > vh - margin) s = "top";
+    else if (s === "right" && rect.right + tipW + 8 > vw - margin) s = "bottom";
+
+    const rawX = s === "right" ? rect.right + 8 : rect.left + (rect.width - tipW) / 2;
+    const rawY = s === "right"
+      ? rect.top + (rect.height - tipH) / 2
+      : s === "top"
+        ? rect.top - tipH - 8
+        : rect.bottom + 8;
+
+    setPos({
+      x: Math.max(margin, Math.min(rawX, vw - tipW - margin)),
+      y: Math.max(margin, Math.min(rawY, vh - tipH - margin)),
+    });
+  }, [show, side, label]);
 
   useEffect(() => {
     if (!show) return;
@@ -57,12 +86,9 @@ export function Tooltip({
       {show &&
         createPortal(
           <span
-            className="am-pop-in pointer-events-none fixed z-[9999] -translate-x-1/2 rounded-md border border-line bg-elevated px-2.5 py-1 text-[11.5px] text-ink shadow-menu"
-            style={{
-              left: pos.x,
-              top: pos.y,
-              transform: effSide === "right" ? "translateY(-50%)" : effSide === "top" ? "translate(-50%, -100%)" : "translateX(-50%)",
-            }}
+            ref={tipRef}
+            className="am-pop-in pointer-events-none fixed z-[9999] whitespace-nowrap rounded-md border border-line bg-elevated px-2.5 py-1 text-[11.5px] text-ink shadow-menu"
+            style={{ left: pos.x, top: pos.y }}
           >
             {label}
           </span>,
