@@ -25,6 +25,7 @@ export const taskListNodeView = $view(listItemSchema.node, () => (initialNode, v
     // 键盘（Space/Enter）经 click 冒泡仍走同一处理路径，可访问性不受影响。
     checkboxWrap = document.createElement("span");
     checkboxWrap.className = "am-task-box";
+    checkboxWrap.contentEditable = "false";
     checkbox = document.createElement("input");
     checkbox.type = "checkbox";
     checkbox.className = "am-task-checkbox";

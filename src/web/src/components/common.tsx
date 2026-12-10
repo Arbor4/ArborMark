@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { useUi } from "@/stores/ui";
 import { useLang } from "@/bridge/i18n";
@@ -86,6 +86,225 @@ export interface MenuItem {
   run?: () => void;
 }
 
+interface SubMenuAnchor {
+  left: number;
+  top: number;
+  right: number;
+  bottom: number;
+}
+
+function sameAnchor(a: SubMenuAnchor | null, b: SubMenuAnchor | null): boolean {
+  if (a === b) return true;
+  if (!a || !b) return false;
+  return a.left === b.left && a.top === b.top && a.right === b.right && a.bottom === b.bottom;
+}
+
+function ContextMenuPanel({
+  items,
+  grid,
+  point,
+  anchorRect,
+  depth,
+  openPath,
+  setOpenAt,
+  cancelClose,
+  scheduleCloseAt,
+  onClose,
+}: {
+  items: MenuItem[];
+  grid?: MenuItem[];
+  point?: { x: number; y: number };
+  anchorRect?: SubMenuAnchor;
+  depth: number;
+  openPath: string[];
+  setOpenAt: (depth: number, id: string) => void;
+  cancelClose: () => void;
+  scheduleCloseAt: (depth: number) => void;
+  onClose: () => void;
+}) {
+  const ref = useRef<HTMLDivElement>(null);
+  const rowRefs = useRef<Record<string, HTMLDivElement | null>>({});
+  const [pos, setPos] = useState<{ left: number; top: number; maxHeight?: number }>({
+    left: point?.x ?? (anchorRect ? anchorRect.right - 4 : 0),
+    top: point?.y ?? (anchorRect ? anchorRect.top - 4 : 0),
+  });
+  const [scrollTick, setScrollTick] = useState(0);
+  const [subAnchor, setSubAnchor] = useState<SubMenuAnchor | null>(null);
+
+  const openId = openPath[depth] ?? null;
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    const vw = window.innerWidth;
+    const vh = window.innerHeight;
+    const margin = 8;
+    const width = el.offsetWidth || 210;
+    const naturalHeight = Math.max(el.scrollHeight + 2, 40);
+
+    let left: number;
+    let top: number;
+    if (point) {
+      left = Math.max(4, Math.min(point.x, vw - width - margin));
+      top = Math.max(4, Math.min(point.y, vh - naturalHeight - margin));
+    } else if (anchorRect) {
+      left = anchorRect.right - 4;
+      if (left + width > vw - margin) {
+        left = Math.max(margin, anchorRect.left - width + 4);
+      }
+      top = anchorRect.top - 4;
+      if (top + naturalHeight > vh - margin) {
+        top = Math.max(margin, vh - naturalHeight - margin);
+      }
+    } else {
+      return;
+    }
+
+    const maxHeight = Math.max(120, vh - top - margin);
+    setPos((prev) =>
+      prev.left === left && prev.top === top && prev.maxHeight === maxHeight
+        ? prev
+        : { left, top, maxHeight },
+    );
+  }, [point?.x, point?.y, anchorRect?.left, anchorRect?.top, anchorRect?.right, anchorRect?.bottom, items, grid]);
+
+  useLayoutEffect(() => {
+    if (!openId) {
+      setSubAnchor((prev) => (prev === null ? prev : null));
+      return;
+    }
+    const rowEl = rowRefs.current[openId];
+    if (!rowEl) {
+      setSubAnchor((prev) => (prev === null ? prev : null));
+      return;
+    }
+    const r = rowEl.getBoundingClientRect();
+    const next: SubMenuAnchor = { left: r.left, top: r.top, right: r.right, bottom: r.bottom };
+    setSubAnchor((prev) => (sameAnchor(prev, next) ? prev : next));
+  }, [openId, pos, scrollTick]);
+
+  const rowCls = (item: MenuItem, active: boolean) =>
+    `flex w-full items-center gap-2.5 rounded-md px-2.5 py-[5px] text-left text-[12.5px] transition-colors ${
+      item.disabled
+        ? "cursor-default text-ink-muted opacity-50"
+        : item.danger
+          ? "text-danger hover:bg-danger/10"
+          : active
+            ? "bg-hover text-ink"
+            : "text-ink hover:bg-hover"
+    }`;
+
+  const activeSub = openId ? items.find((item) => item.id === openId && !item.disabled && item.children?.length) : undefined;
+
+  return createPortal(
+    <>
+      <div
+        ref={ref}
+        role="menu"
+        data-am-context-menu="true"
+        className="am-pop-in fixed z-[9000] w-max min-w-[210px] max-w-[calc(100vw-16px)] overflow-y-auto rounded-lg border border-line bg-elevated p-1 shadow-menu"
+        style={{ left: pos.left, top: pos.top, maxHeight: pos.maxHeight ?? "calc(100vh - 16px)" }}
+        onMouseEnter={cancelClose}
+        onScroll={() => setScrollTick((n) => n + 1)}
+        onContextMenu={(e) => e.preventDefault()}
+      >
+        {grid && grid.length > 0 && (
+          <>
+            <div className="grid grid-cols-6 gap-0.5 p-1" onMouseEnter={() => scheduleCloseAt(depth)}>
+              {grid.map((g) => (
+                <Tooltip key={g.id} label={g.shortcut ? `${g.label}  ${g.shortcut}` : g.label} side="top">
+                  <button
+                    role="menuitem"
+                    aria-label={g.shortcut ? `${g.label} ${g.shortcut}` : g.label}
+                    disabled={g.disabled}
+                    onClick={() => { if (g.disabled) return; onClose(); g.run?.(); }}
+                    className="flex h-8 w-8 items-center justify-center rounded-md text-ink-secondary transition-colors hover:bg-hover hover:text-ink disabled:opacity-40"
+                  >
+                    {g.icon}
+                  </button>
+                </Tooltip>
+              ))}
+            </div>
+            <div className="mx-2 my-1 h-px bg-line" />
+          </>
+        )}
+        {items.map((item) => {
+          if (item.separator) return <div key={item.id} className="mx-2 my-1 h-px bg-line" />;
+          const hasChildren = Boolean(item.children?.length);
+          const isOpen = hasChildren && !item.disabled && openId === item.id;
+          if (hasChildren) {
+            return (
+              <div
+                key={item.id}
+                ref={(el) => {
+                  rowRefs.current[item.id] = el;
+                }}
+              >
+                <button
+                  role="menuitem"
+                  aria-haspopup="menu"
+                  aria-expanded={isOpen}
+                  disabled={item.disabled}
+                  className={rowCls(item, isOpen)}
+                  onMouseEnter={() => {
+                    if (item.disabled) {
+                      scheduleCloseAt(depth);
+                      return;
+                    }
+                    cancelClose();
+                    setOpenAt(depth, item.id);
+                  }}
+                  onClick={() => {
+                    if (item.disabled) return;
+                    cancelClose();
+                    setOpenAt(depth, item.id);
+                  }}
+                >
+                  <span className="flex w-4 justify-center opacity-75">{item.icon}</span>
+                  <span className="flex-1">{item.label}</span>
+                  <ChevronRight size={12} className="opacity-60" />
+                </button>
+              </div>
+            );
+          }
+          return (
+            <button
+              key={item.id}
+              role="menuitem"
+              title={item.shortcut ? `${item.label}  ${item.shortcut}` : item.label}
+              disabled={item.disabled}
+              className={rowCls(item, false)}
+              onMouseEnter={() => scheduleCloseAt(depth)}
+              onClick={() => {
+                if (item.disabled) return;
+                onClose();
+                item.run?.();
+              }}
+            >
+              <span className="flex w-4 justify-center opacity-75">{item.icon}</span>
+              <span className="flex-1">{item.label}</span>
+              {item.shortcut && <span className="ml-3 font-mono text-[10.5px] text-ink-muted">{item.shortcut}</span>}
+            </button>
+          );
+        })}
+      </div>
+      {activeSub?.children && subAnchor && (
+        <ContextMenuPanel
+          items={activeSub.children}
+          anchorRect={subAnchor}
+          depth={depth + 1}
+          openPath={openPath}
+          setOpenAt={setOpenAt}
+          cancelClose={cancelClose}
+          scheduleCloseAt={scheduleCloseAt}
+          onClose={onClose}
+        />
+      )}
+    </>,
+    document.body,
+  );
+}
+
 export function ContextMenu({
   x,
   y,
@@ -99,36 +318,47 @@ export function ContextMenu({
   grid?: MenuItem[];
   onClose: () => void;
 }) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [pos, setPos] = useState({ x, y });
-  const [openGroup, setOpenGroup] = useState<string | null>(null);
+  const [openPath, setOpenPath] = useState<string[]>([]);
+  const closeTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    const nx = Math.min(x, window.innerWidth - rect.width - 8);
-    const ny = Math.min(y, window.innerHeight - rect.height - 8);
-    setPos({ x: Math.max(4, nx), y: Math.max(4, ny) });
-  }, [x, y]);
-
-  // 展开/收起分组后重新夹取视口，避免底部溢出
-  useEffect(() => {
-    const el = ref.current;
-    if (!el) return;
-    const rect = el.getBoundingClientRect();
-    if (rect.bottom > window.innerHeight - 8) {
-      setPos((p) => ({ ...p, y: Math.max(4, window.innerHeight - rect.height - 8) }));
+  const cancelClose = useCallback(() => {
+    if (closeTimer.current !== null) {
+      clearTimeout(closeTimer.current);
+      closeTimer.current = null;
     }
-  }, [openGroup]);
+  }, []);
+
+  const setOpenAt = useCallback((depth: number, id: string) => {
+    setOpenPath((prev) => {
+      if (prev[depth] === id && prev.length === depth + 1) return prev;
+      const next = prev.slice(0, depth);
+      next[depth] = id;
+      return next;
+    });
+  }, []);
+
+  const scheduleCloseAt = useCallback((depth: number) => {
+    cancelClose();
+    closeTimer.current = setTimeout(() => {
+      setOpenPath((prev) => (prev.length > depth ? prev.slice(0, depth) : prev));
+    }, 90);
+  }, [cancelClose]);
+
+  useEffect(() => cancelClose, [cancelClose]);
+
+  useEffect(() => {
+    setOpenPath([]);
+  }, [x, y]);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
     const onDown = (e: MouseEvent) => {
-      if (ref.current && !ref.current.contains(e.target as Node)) onClose();
+      const target = e.target as Element | null;
+      if (!target?.closest?.('[data-am-context-menu="true"]')) onClose();
     };
     const onScroll = (e: Event) => {
-      if (ref.current && e.target instanceof Node && ref.current.contains(e.target)) return;
+      const target = e.target as Element | null;
+      if (target?.closest?.('[data-am-context-menu="true"]')) return;
       onClose();
     };
     window.addEventListener("keydown", onKey);
@@ -143,91 +373,18 @@ export function ContextMenu({
     };
   }, [onClose]);
 
-  const rowCls = (item: MenuItem) =>
-    `flex w-full items-center gap-2.5 rounded-md px-2.5 py-[5px] text-left text-[12.5px] transition-colors ${
-      item.disabled
-        ? "cursor-default text-ink-muted opacity-50"
-        : item.danger
-          ? "text-danger hover:bg-danger/10"
-          : "text-ink hover:bg-hover"
-    }`;
-
-  const renderItems = (list: MenuItem[], depth: number): ReactNode =>
-    list.map((item) => {
-      if (item.separator) return <div key={item.id} className="mx-2 my-1 h-px bg-line" />;
-      if (item.children?.length) {
-        const open = openGroup === item.id;
-        return (
-          <div key={item.id}>
-            <button
-              role="menuitem"
-              aria-expanded={open}
-              className={rowCls(item)}
-              onClick={() => setOpenGroup(open ? null : item.id)}
-            >
-              <span className="flex w-4 justify-center opacity-75">{item.icon}</span>
-              <span className="flex-1">{item.label}</span>
-              <ChevronRight size={12} className={`opacity-60 transition-transform ${open ? "rotate-90" : ""}`} />
-            </button>
-            {open && (
-              <div className="mt-0.5 mb-1 ml-4 border-l border-line pl-1.5">
-                {renderItems(item.children, depth + 1)}
-              </div>
-            )}
-          </div>
-        );
-      }
-      return (
-        <button
-          key={item.id}
-          role="menuitem"
-          title={item.shortcut ? `${item.label}  ${item.shortcut}` : item.label}
-          disabled={item.disabled}
-          className={rowCls(item)}
-          onClick={() => {
-            if (item.disabled) return;
-            onClose();
-            item.run?.();
-          }}
-        >
-          <span className="flex w-4 justify-center opacity-75">{item.icon}</span>
-          <span className="flex-1">{item.label}</span>
-          {item.shortcut && <span className="ml-3 font-mono text-[10.5px] text-ink-muted">{item.shortcut}</span>}
-        </button>
-      );
-    });
-
-  return createPortal(
-    <div
-      ref={ref}
-      role="menu"
-      className="am-pop-in fixed z-[9000] max-h-[calc(100vh-16px)] min-w-[210px] overflow-y-auto rounded-lg border border-line bg-elevated p-1 shadow-menu"
-      style={{ left: pos.x, top: pos.y }}
-      onContextMenu={(e) => e.preventDefault()}
-    >
-      {grid && grid.length > 0 && (
-        <>
-          <div className="grid grid-cols-6 gap-0.5 p-1">
-            {grid.map((g) => (
-              <Tooltip key={g.id} label={g.shortcut ? `${g.label}  ${g.shortcut}` : g.label} side="top">
-                <button
-                  role="menuitem"
-                  aria-label={g.shortcut ? `${g.label} ${g.shortcut}` : g.label}
-                  disabled={g.disabled}
-                  onClick={() => { if (g.disabled) return; onClose(); g.run?.(); }}
-                  className="flex h-8 w-8 items-center justify-center rounded-md text-ink-secondary transition-colors hover:bg-hover hover:text-ink disabled:opacity-40"
-                >
-                  {g.icon}
-                </button>
-              </Tooltip>
-            ))}
-          </div>
-          <div className="mx-2 my-1 h-px bg-line" />
-        </>
-      )}
-      {renderItems(items, 0)}
-    </div>,
-    document.body,
+  return (
+    <ContextMenuPanel
+      items={items}
+      grid={grid}
+      point={{ x, y }}
+      depth={0}
+      openPath={openPath}
+      setOpenAt={setOpenAt}
+      cancelClose={cancelClose}
+      scheduleCloseAt={scheduleCloseAt}
+      onClose={onClose}
+    />
   );
 }
 

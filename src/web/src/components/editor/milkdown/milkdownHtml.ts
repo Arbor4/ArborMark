@@ -333,7 +333,15 @@ function makeHtmlNodeView(inline: boolean) {
       selectNode() { dom.classList.add("am-html-selected"); },
       deselectNode() { dom.classList.remove("am-html-selected"); },
       stopEvent(event: Event) {
-        return editing && editor.contains(event.target as Node);
+        if (editing) return editor.contains(event.target as Node);
+        const target = event.target as HTMLElement | null;
+        if (
+          (event.type === "mousedown" || event.type === "mouseup" || event.type === "click") &&
+          Boolean(target?.closest?.("summary, a"))
+        ) {
+          return true;
+        }
+        return false;
       },
       ignoreMutation() { return true; },
       destroy() {

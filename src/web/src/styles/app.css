@@ -1103,30 +1103,40 @@ div:has(> .am-milkdown-host) {
 .am-milkdown-host .ProseMirror ol { padding-left: 1.6em; margin: 0.5em 0; }
 .am-milkdown-host .ProseMirror li { margin: 0.25em 0; }
 .am-milkdown-host .ProseMirror li::marker { color: var(--am-accent); }
-/* 任务列表：复选框 + 内容并排，隐藏列表标记 */
+/* 任务列表：复选框绝对定位于内容左侧留白内，避免可编辑流在复选框前后产生光标落点死区 */
 .am-milkdown-host .ProseMirror li[data-item-type="task"] {
-  display: flex;
-  align-items: flex-start;
-  gap: 7px;
+  position: relative;
   list-style: none;
 }
 .am-milkdown-host .ProseMirror li[data-item-type="task"]::marker { content: ""; }
 /* 交互壳承载鼠标事件（input 本身 pointer-events:none，规避 Blink 按压预览回滚） */
 .am-milkdown-host .ProseMirror .am-task-box {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: 18px;
+  font-size: var(--text-base, 1rem);
+  height: calc(var(--leading-relaxed, 1.625) * 1em);
   display: inline-flex;
-  flex-shrink: 0;
-  margin-top: 0.32em;
+  align-items: center;
+  justify-content: flex-start;
   cursor: pointer;
+  user-select: none;
+  -webkit-user-select: none;
 }
-.am-milkdown-host .ProseMirror .am-task-checkbox {
+.am-milkdown-host .ProseMirror .am-task-checkbox,
+.am-milkdown-host .ProseMirror input[type="checkbox"].am-task-checkbox {
   accent-color: var(--am-accent);
   width: 15px;
   height: 15px;
-  margin-top: 0.32em;
+  margin: 0;
   flex-shrink: 0;
   cursor: pointer;
 }
-.am-milkdown-host .ProseMirror .am-task-content { flex: 1; min-width: 0; }
+.am-milkdown-host .ProseMirror .am-task-content {
+  padding-left: 22px;
+  min-width: 0;
+}
 .am-milkdown-host .ProseMirror .am-task-content > p:first-child { margin-top: 0; }
 .am-milkdown-host .ProseMirror .am-task-content > p:last-child { margin-bottom: 0; }
 .am-milkdown-host .ProseMirror li.am-task-done > .am-task-content > p:first-child {
@@ -2050,6 +2060,15 @@ footer {
   margin: 0.6em 0;
   border-radius: 6px;
   transition: box-shadow 0.15s;
+}
+.am-html-block:not(.am-html-editing) {
+  user-select: none;
+  -webkit-user-select: none;
+}
+.am-html-block:not(.am-html-editing)::selection,
+.am-html-block:not(.am-html-editing) *::selection {
+  background: transparent;
+  color: inherit;
 }
 .am-html-block:hover { box-shadow: 0 0 0 1px var(--am-border); }
 .am-html-block.am-html-editing,
