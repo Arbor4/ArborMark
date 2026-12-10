@@ -110,13 +110,20 @@ ArborMark（中文名：简筑）是一款现代、轻量、高性能的桌面�
 
 ## 下载安装
 
-从 [Releases](https://github.com/Arbor4/ArborMark/releases) 获取对应平台安装包：
+从 [Releases](https://github.com/Arbor4/ArborMark/releases) 获取对应系统与架构的安装包（每个版本均附带 `SHA256SUMS.txt` 用于校验文件完整性）：
 
-* macOS：`.dmg` / `.app`
-* Windows：NSIS 安装包（标准版与离线 WebView2 版）
-* Linux：`.AppImage` / `.deb`
-
-macOS 首次启动若被 Gatekeeper 拦截，请在 **系统设置 → 隐私与安全性** 中允许运行。
+* **macOS（`aarch64` Apple Silicon / `x64` Intel）**：打开 `.dmg` 后将 `ArborMark.app` 拖入 **应用程序（Applications）**。
+  * 若提示 **“已损坏，无法打开”** 或 **“无法验证开发者”**：在终端执行以下命令清除隔离属性：
+    ```bash
+    xattr -cr /Applications/ArborMark.app
+    ```
+    也可打开 **系统设置 → 隐私与安全性**，点击 **仍要打开**。
+* **Windows（`x64` / `arm64`）**：运行 `ArborMark_*_x64-setup.exe` 或 `ArborMark_*_arm64-setup.exe`（若离线环境或缺少 WebView2 运行时，可选带 `-setup-offline.exe` 后缀的离线完整版）。
+  * 若弹出 **SmartScreen（“Windows 已保护你的电脑”）**：点击 **更多信息 → 仍要运行**。
+* **Linux（`amd64` / `arm64`）**：
+  * **AppImage**：赋予执行权限后运行：`chmod +x ArborMark_*.AppImage && ./ArborMark_*.AppImage`
+  * **Debian / Ubuntu（`.deb`）**：`sudo apt install ./ArborMark_*.deb`
+  * **Fedora / RHEL（`.rpm`）**：`sudo dnf install ./ArborMark-*.rpm`
 
 ## 开发
 

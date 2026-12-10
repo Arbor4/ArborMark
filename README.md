@@ -127,13 +127,20 @@ All screenshots below are captured from the English interface of ArborMark 4.0 o
 
 ## Download and install
 
-Get the installer for your platform from [Releases](https://github.com/Arbor4/ArborMark/releases):
+Download the installer for your platform and CPU architecture from [Releases](https://github.com/Arbor4/ArborMark/releases) (`SHA256SUMS.txt` is attached to every release for checksum verification):
 
-- macOS: `.dmg` / `.app`
-- Windows: NSIS installer (standard and offline WebView2 editions)
-- Linux: `.AppImage` / `.deb`
-
-On macOS, if Gatekeeper blocks the first launch, allow the app under **System Settings → Privacy & Security**.
+- **macOS (`aarch64` Apple Silicon / `x64` Intel)**: Open `ArborMark_*_aarch64.dmg` or `ArborMark_*_x64.dmg` and drag `ArborMark.app` into **Applications**.
+  - **"App is damaged" or "unidentified developer"**: Clear the quarantine flag in Terminal:
+    ```bash
+    xattr -cr /Applications/ArborMark.app
+    ```
+    Or open **System Settings → Privacy & Security** and click **Open Anyway**.
+- **Windows (`x64` / `arm64`)**: Run `ArborMark_*_x64-setup.exe` or `ArborMark_*_arm64-setup.exe` (use the `*-setup-offline.exe` installer if the target machine lacks the WebView2 Runtime or internet access).
+  - **SmartScreen ("Windows protected your PC")**: Click **More info → Run anyway**.
+- **Linux (`amd64` / `arm64`)**:
+  - **AppImage**: `chmod +x ArborMark_*.AppImage && ./ArborMark_*.AppImage`
+  - **Debian / Ubuntu (`.deb`)**: `sudo apt install ./ArborMark_*.deb`
+  - **Fedora / RHEL (`.rpm`)**: `sudo dnf install ./ArborMark-*.rpm`
 
 ## Development
 

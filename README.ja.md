@@ -76,13 +76,20 @@ Markdown の簡潔さとリッチテキストの即時性を融合させ、入�
 
 ## ダウンロードとインストール
 
-[Releases](https://github.com/Arbor4/ArborMark/releases) から各プラットフォームのインストーラーを取得してください。
+[Releases](https://github.com/Arbor4/ArborMark/releases) からお使いの OS・アーキテクチャ向けのインストーラーを取得してください（各リリースに `SHA256SUMS.txt` が添付されています）：
 
-- macOS：`.dmg` / `.zip`
-- Windows：NSIS インストーラー / ポータブル `.zip`
-- Linux：`.AppImage` / `.deb`
-
-macOS で初回起動がブロックされた場合は、**システム設定 → プライバシーとセキュリティ** で許可してください。
+- **macOS（`aarch64` Apple Silicon / `x64` Intel）**：`.dmg` を開き、`ArborMark.app` を **アプリケーション** フォルダへドラッグします。
+  - **「壊れているため開けません」** または **「未確認の開発元」** と表示される場合は、ターミナルで検疫属性を解除してください：
+    ```bash
+    xattr -cr /Applications/ArborMark.app
+    ```
+    または **システム設定 → プライバシーとセキュリティ** から **このまま開く** をクリックします。
+- **Windows（`x64` / `arm64`）**：`ArborMark_*_x64-setup.exe` または `ArborMark_*_arm64-setup.exe` を実行します（WebView2 ランタイムがないオフライン環境では `*-setup-offline.exe` をご使用ください）。
+  - **SmartScreen（「Windows によって PC が保護されました」）**：**詳細情報 → 実行** をクリックします。
+- **Linux（`amd64` / `arm64`）**：
+  - **AppImage**：`chmod +x ArborMark_*.AppImage && ./ArborMark_*.AppImage`
+  - **Debian / Ubuntu（`.deb`）**：`sudo apt install ./ArborMark_*.deb`
+  - **Fedora / RHEL（`.rpm`）**：`sudo dnf install ./ArborMark-*.rpm`
 
 ## 開発
 

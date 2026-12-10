@@ -79,13 +79,20 @@ ArborMark（中文名「簡築」）是一款現代、輕量、高效能的桌�
 
 ## 下載與安裝
 
-前往 [Releases](https://github.com/Arbor4/ArborMark/releases) 下載對應平台的安裝檔：
+前往 [Releases](https://github.com/Arbor4/ArborMark/releases) 下載對應系統與架構的安裝檔（每個版本皆附 `SHA256SUMS.txt` 供校驗）：
 
-- macOS：`.dmg` / `.zip`
-- Windows：NSIS 安裝程式 / 免安裝 `.zip`
-- Linux：`.AppImage` / `.deb`
-
-macOS 首次開啟若被系統攔截，可在「系統設定 → 隱私權與安全性」中允許開啟。
+- **macOS（`aarch64` Apple Silicon / `x64` Intel）**：開啟 `.dmg` 後將 `ArborMark.app` 拖入 **應用程式（Applications）**。
+  - 若出現 **「已損壞，無法打開」** 或 **「無法驗證開發者」**：在終端機執行以下命令移除隔離屬性：
+    ```bash
+    xattr -cr /Applications/ArborMark.app
+    ```
+    或前往 **系統設定 → 隱私權與安全性** 點選 **強制打開**。
+- **Windows（`x64` / `arm64`）**：執行 `ArborMark_*_x64-setup.exe` 或 `ArborMark_*_arm64-setup.exe`（離線環境或未安裝 WebView2 執行期時可改用 `-setup-offline.exe`）。
+  - 若彈出 **SmartScreen（Windows 已保護您的電腦）**：點選 **其他資訊 → 仍要執行**。
+- **Linux（`amd64` / `arm64`）**：
+  - **AppImage**：`chmod +x ArborMark_*.AppImage && ./ArborMark_*.AppImage`
+  - **Debian / Ubuntu（`.deb`）**：`sudo apt install ./ArborMark_*.deb`
+  - **Fedora / RHEL（`.rpm`）**：`sudo dnf install ./ArborMark-*.rpm`
 
 ## 本地開發
 

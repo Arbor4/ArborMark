@@ -76,13 +76,20 @@ Er vereint die Klarheit von reinem Markdown mit dem direkten visuellen Feedback 
 
 ## Download und Installation
 
-Laden Sie den Installer für Ihre Plattform von [Releases](https://github.com/Arbor4/ArborMark/releases) herunter:
+Laden Sie den passenden Installer für Ihre Plattform und Architektur von [Releases](https://github.com/Arbor4/ArborMark/releases) herunter (inkl. `SHA256SUMS.txt` zur Prüfsummenkontrolle):
 
-- macOS: `.dmg` / `.zip`
-- Windows: NSIS-Installer / portable `.zip`
-- Linux: `.AppImage` / `.deb`
-
-Falls macOS den ersten Start blockiert, erlauben Sie die App unter **Systemeinstellungen → Datenschutz & Sicherheit**.
+- **macOS (`aarch64` Apple Silicon / `x64` Intel)**: Öffnen Sie die `.dmg`-Datei und ziehen Sie `ArborMark.app` in **Programme (Applications)**.
+  - Bei **„App ist beschädigt“** oder **„nicht verifizierter Entwickler“** entfernen Sie das Quarantäne-Flag im Terminal:
+    ```bash
+    xattr -cr /Applications/ArborMark.app
+    ```
+    Alternativ öffnen Sie **Systemeinstellungen → Datenschutz & Sicherheit** und klicken auf **Dennoch öffnen**.
+- **Windows (`x64` / `arm64`)**: Starten Sie `ArborMark_*_x64-setup.exe` oder `ArborMark_*_arm64-setup.exe` (für Offline-Systeme ohne WebView2-Runtime gibt es `*-setup-offline.exe`).
+  - Bei **SmartScreen („Der Computer wurde durch Windows geschützt“)**: Klicken Sie auf **Weitere Informationen → Trotzdem ausführen**.
+- **Linux (`amd64` / `arm64`)**:
+  - **AppImage**: `chmod +x ArborMark_*.AppImage && ./ArborMark_*.AppImage`
+  - **Debian / Ubuntu (`.deb`)**: `sudo apt install ./ArborMark_*.deb`
+  - **Fedora / RHEL (`.rpm`)**: `sudo dnf install ./ArborMark-*.rpm`
 
 ## Entwicklung
 

@@ -76,13 +76,20 @@ Markdown의 간결함과 리치 텍스트의 직관적인 피드백을 하나로
 
 ## 다운로드 및 설치
 
-[Releases](https://github.com/Arbor4/ArborMark/releases)에서 플랫폼별 설치 파일을 받으세요.
+[Releases](https://github.com/Arbor4/ArborMark/releases)에서 OS 및 아키텍처에 맞는 설치 파일을 받으세요(릴리스마다 무결성 검증용 `SHA256SUMS.txt` 제공):
 
-- macOS: `.dmg` / `.zip`
-- Windows: NSIS 설치 프로그램 / 포터블 `.zip`
-- Linux: `.AppImage` / `.deb`
-
-macOS에서 처음 실행이 차단되면 **시스템 설정 → 개인정보 보호 및 보안**에서 허용하세요.
+- **macOS(`aarch64` Apple Silicon / `x64` Intel)**: `.dmg`를 열고 `ArborMark.app`을 **응용 프로그램(Applications)** 폴더로 드래그하세요.
+  - **"손상되었기 때문에 열 수 없습니다"** 또는 **"확인되지 않은 개발자"** 경고가 뜨면 터미널에서 격리 속성을 제거하세요:
+    ```bash
+    xattr -cr /Applications/ArborMark.app
+    ```
+    또는 **시스템 설정 → 개인정보 보호 및 보안**에서 **확인 없이 열기**를 클릭하세요.
+- **Windows(`x64` / `arm64`)**: `ArborMark_*_x64-setup.exe` 또는 `ArborMark_*_arm64-setup.exe`를 실행하세요(오프라인 환경이거나 WebView2 런타임이 없는 경우 `*-setup-offline.exe` 사용).
+  - **SmartScreen("Windows의 PC 보호")**: **추가 정보 → 실행**을 클릭하세요.
+- **Linux(`amd64` / `arm64`)**:
+  - **AppImage**: `chmod +x ArborMark_*.AppImage && ./ArborMark_*.AppImage`
+  - **Debian / Ubuntu(`.deb`)**: `sudo apt install ./ArborMark_*.deb`
+  - **Fedora / RHEL(`.rpm`)**: `sudo dnf install ./ArborMark-*.rpm`
 
 ## 개발
 

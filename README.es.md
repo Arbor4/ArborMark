@@ -77,13 +77,20 @@ Combina la sencillez de Markdown con la inmediatez de un editor enriquecido: el 
 
 ## Descarga e instalación
 
-Descargue el instalador para su sistema desde [Releases](https://github.com/Arbor4/ArborMark/releases):
+Descargue el instalador para su sistema y arquitectura desde [Releases](https://github.com/Arbor4/ArborMark/releases) (cada versión incluye `SHA256SUMS.txt` para verificar la integridad):
 
-* macOS: `.dmg` / `.zip`
-* Windows: instalador NSIS / ejecutable portable `.zip`
-* Linux: `.AppImage` / `.deb`
-
-En macOS, si Gatekeeper bloquea el primer inicio, autorice la aplicación en **Ajustes del Sistema → Privacidad y seguridad**.
+* **macOS (`aarch64` Apple Silicon / `x64` Intel)**: Abra el `.dmg` y arrastre `ArborMark.app` a **Aplicaciones**.
+  * Si aparece **"la aplicación está dañada"** o **"desarrollador no identificado"**, limpie el atributo de cuarentena en la Terminal:
+    ```bash
+    xattr -cr /Applications/ArborMark.app
+    ```
+    O abra **Ajustes del Sistema → Privacidad y seguridad** y haga clic en **Abrir igualmente**.
+* **Windows (`x64` / `arm64`)**: Ejecute `ArborMark_*_x64-setup.exe` o `ArborMark_*_arm64-setup.exe` (use `*-setup-offline.exe` en equipos sin conexión o sin WebView2 Runtime).
+  * **SmartScreen ("Windows protegió su PC")**: Haga clic en **Más información → Ejecutar de todas formas**.
+* **Linux (`amd64` / `arm64`)**:
+  * **AppImage**: `chmod +x ArborMark_*.AppImage && ./ArborMark_*.AppImage`
+  * **Debian / Ubuntu (`.deb`)**: `sudo apt install ./ArborMark_*.deb`
+  * **Fedora / RHEL (`.rpm`)**: `sudo dnf install ./ArborMark-*.rpm`
 
 ## Desarrollo
 
