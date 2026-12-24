@@ -51,7 +51,13 @@ fn native_path(path: &tauri_plugin_dialog::FilePath) -> String {
     crate::paths::native(&path.to_string())
 }
 
-pub fn show_open(app: &AppHandle, payload: &Value) -> Result<Value, String> {
+pub async fn show_open(app: AppHandle, payload: Value) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || show_open_sync(&app, &payload))
+        .await
+        .map_err(|e| format!("打开对话框任务异常: {e}"))?
+}
+
+fn show_open_sync(app: &AppHandle, payload: &Value) -> Result<Value, String> {
     let mut builder = app.dialog().file();
     if let Some(title) = payload.get("title").and_then(Value::as_str) {
         builder = builder.set_title(title);
@@ -87,7 +93,13 @@ pub fn show_open(app: &AppHandle, payload: &Value) -> Result<Value, String> {
     })
 }
 
-pub fn show_save(app: &AppHandle, payload: &Value) -> Result<Value, String> {
+pub async fn show_save(app: AppHandle, payload: Value) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || show_save_sync(&app, &payload))
+        .await
+        .map_err(|e| format!("保存对话框任务异常: {e}"))?
+}
+
+fn show_save_sync(app: &AppHandle, payload: &Value) -> Result<Value, String> {
     let mut builder = app.dialog().file();
     if let Some(title) = payload.get("title").and_then(Value::as_str) {
         builder = builder.set_title(title);
@@ -97,15 +109,18 @@ pub fn show_save(app: &AppHandle, payload: &Value) -> Result<Value, String> {
         if p.is_dir() {
             builder = builder.set_directory(p);
         } else {
-            if let Some(parent) = p.parent() {
-                if parent.is_dir() {
-                    builder = builder.set_directory(parent);
-                }
+            let parent_dir = p.parent().filter(|parent| parent.is_dir());
+            if let Some(parent) = parent_dir {
+                builder = builder.set_directory(parent);
+            } else if let Some(fallback_dir) = dirs::document_dir().or_else(dirs::home_dir) {
+                builder = builder.set_directory(fallback_dir);
             }
             if let Some(name) = p.file_name() {
                 builder = builder.set_file_name(name.to_string_lossy());
             }
         }
+    } else if let Some(fallback_dir) = dirs::document_dir().or_else(dirs::home_dir) {
+        builder = builder.set_directory(fallback_dir);
     }
     for (name, exts) in filters(payload) {
         let filtered: Vec<&str> = exts.iter().map(String::as_str).filter(|e| *e != "*").collect();
@@ -120,7 +135,13 @@ pub fn show_save(app: &AppHandle, payload: &Value) -> Result<Value, String> {
     })
 }
 
-pub fn show_message(app: &AppHandle, payload: &Value) -> Result<Value, String> {
+pub async fn show_message(app: AppHandle, payload: Value) -> Result<Value, String> {
+    tauri::async_runtime::spawn_blocking(move || show_message_sync(&app, &payload))
+        .await
+        .map_err(|e| format!("消息对话框任务异常: {e}"))?
+}
+
+fn show_message_sync(app: &AppHandle, payload: &Value) -> Result<Value, String> {
     let message = payload.get("message").and_then(Value::as_str).unwrap_or("");
     let detail = payload.get("detail").and_then(Value::as_str).unwrap_or("");
     let title = payload.get("title").and_then(Value::as_str).unwrap_or("ArborMark");

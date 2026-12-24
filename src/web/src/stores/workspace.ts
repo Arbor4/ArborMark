@@ -2,6 +2,7 @@ import { create } from "zustand";
 import { fs, pathUtil, type FsEntry } from "@/bridge/fs";
 import { t } from "@/bridge/i18n";
 import { invoke, isTauri } from "@/bridge/ipc";
+import { diagLog } from "@/bridge/logger";
 const MOCK_WORKSPACE_ROOT = "/Users/arbor/Notes";
 import { flushActiveEditor } from "@/components/editor/activeEditor";
 import { getPreviewKind } from "@/components/editor/codemirror/codeLanguage";
@@ -61,6 +62,8 @@ interface WorkspaceState {
   reloadDocument: (text?: string, stat?: { mtime?: number; size?: number }) => Promise<boolean>;
   reloadFromDisk: () => Promise<boolean>;
   save: (opts?: { force?: boolean }) => Promise<boolean>;
+  saveAs: () => Promise<boolean>;
+  ensureSavedBeforeExit: () => Promise<boolean>;
   createFile: (parentDir: string, name?: string) => Promise<string | null>;
   createFolder: (parentDir: string, name?: string) => Promise<string | null>;
   rename: (path: string, newName: string) => Promise<boolean>;
@@ -155,10 +158,20 @@ function findNode(nodes: TreeNode[], path: string): TreeNode | null {
  */
 const dirCache = new Map<string, TreeNode[]>();
 const dirInflight = new Map<string, Promise<TreeNode[]>>();
+let dirCacheVersion = 0;
+let workspaceGeneration = 0;
+let refreshGeneration = 0;
+
+function invalidateDirCache() {
+  dirCacheVersion++;
+  dirCache.clear();
+  dirInflight.clear();
+}
 
 async function loadDir(path: string): Promise<TreeNode[]> {
   const hit = dirCache.get(path);
   if (hit) return hit;
+  const cacheVer = dirCacheVersion;
   let p = dirInflight.get(path);
   if (!p) {
     const showHidden = useUi.getState().prefs.showHiddenFiles === true;
@@ -167,7 +180,9 @@ async function loadDir(path: string): Promise<TreeNode[]> {
       .then((entries) => {
         const visible = showHidden ? entries : entries.filter((e) => !e.name.startsWith("."));
         const nodes = sortNodes(visible.map(toNode));
-        dirCache.set(path, nodes);
+        if (cacheVer === dirCacheVersion) {
+          dirCache.set(path, nodes);
+        }
         return nodes;
       })
       .finally(() => {
@@ -221,9 +236,16 @@ async function confirmLargeFileIfNeeded(path: string, byteSize?: number): Promis
 }
 
 let autoSaveTimer: ReturnType<typeof setTimeout> | null = null;
-let savePromise: Promise<boolean> | null = null;
+let saveChain: Promise<unknown> = Promise.resolve();
+let saveInFlightCount = 0;
 let externalCheckPromise: Promise<void> | null = null;
 let lastExternalCheckAt = 0;
+
+function withSaveLock<T>(fn: () => Promise<T>): Promise<T> {
+  const run = saveChain.then(fn, fn);
+  saveChain = run.catch(() => {});
+  return run;
+}
 
 /**
  * 切换文件、目录或帮助文档前，同步冲刷活动编辑器的未防抖修改并处理未保存状态。
@@ -236,8 +258,9 @@ async function ensureSavedBeforeSwitch(): Promise<boolean> {
     autoSaveTimer = null;
   }
   const { dirty, activePath, save } = useWorkspace.getState();
-  if (!dirty || !activePath || activePath.startsWith("help://")) return true;
-  const autoSaveOnSwitch = useUiAutoSave() && useUi.getState().prefs.autoSaveOnSwitch !== false;
+  if (!dirty || activePath?.startsWith("help://")) return true;
+  const hasSavedTarget = Boolean(activePath && !activePath.startsWith("untitled://"));
+  const autoSaveOnSwitch = hasSavedTarget && useUiAutoSave() && useUi.getState().prefs.autoSaveOnSwitch !== false;
   if (autoSaveOnSwitch) {
     return await save({ force: true });
   }
@@ -249,6 +272,46 @@ async function ensureSavedBeforeSwitch(): Promise<boolean> {
   });
   if (!shouldSave) return true;
   return await save({ force: true });
+}
+
+async function commitSaveToPath(targetPath: string, capturedContent: string): Promise<boolean> {
+  diagLog("info", "workspace.commitSave", `write target=${pathUtil.name(targetPath)} len=${capturedContent.length}`);
+  // 保存时插入末尾换行符（偏好设置）
+  let out = finalNewlineEnabled && capturedContent.length > 0 && !capturedContent.endsWith("\n")
+    ? capturedContent + "\n"
+    : capturedContent;
+  const eol = useUi.getState().prefs.defaultEol;
+  if (eol === "crlf") {
+    out = out.replace(/\r?\n/g, "\r\n");
+  }
+  const wrote: unknown = await fs.writeFile(targetPath, out);
+  if (wrote === false) {
+    throw new Error("writeFile returned false");
+  }
+  diagLog("info", "workspace.commitSave", `wrote ok target=${pathUtil.name(targetPath)}`);
+  const st = await fs.stat(targetPath).catch(() => null);
+  const diskMtime = st?.mtime ?? useWorkspace.getState().diskMtime;
+  const diskSize = st?.size ?? out.length;
+  // 内存编辑态统一以 LF 为基线（避免 CodeMirror / Milkdown 的 \n 序列化与 CRLF 落盘串产生假差异）；
+  // 仅磁盘快照 diskContent 保留真实落盘文本（含 \r\n）。
+  const editorBaseline = eol === "crlf" ? out.replace(/\r\n/g, "\n") : out;
+  const currentContent = useWorkspace.getState().content;
+  const unchanged = currentContent === capturedContent || currentContent === editorBaseline;
+  useWorkspace.setState({
+    activePath: targetPath,
+    content: unchanged ? editorBaseline : currentContent,
+    savedContent: editorBaseline,
+    diskContent: out,
+    diskMtime,
+    diskSize,
+    dirty: !unchanged,
+    error: null,
+  });
+  const root = useWorkspace.getState().rootPath;
+  if (root && pathUtil.isUnder(targetPath, root)) {
+    void useWorkspace.getState().refresh().then(() => useWorkspace.getState().selectOnly(targetPath)).catch(() => {});
+  }
+  return true;
 }
 
 export const useWorkspace = create<WorkspaceState>((set, get) => ({
@@ -272,10 +335,30 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
 
   openFolder: async (path, opts) => {
     if (!opts?.skipDirtyCheck && !(await ensureSavedBeforeSwitch())) return;
-    dirCache.clear();
-    set({ loading: true, error: null });
+    invalidateDirCache();
+    const gen = ++workspaceGeneration;
+    ++refreshGeneration;
+    set((s) => ({
+      rootPath: path,
+      rootName: pathUtil.name(path),
+      tree: [],
+      expanded: new Set(),
+      selected: new Set(),
+      anchorPath: null,
+      activePath: null,
+      content: "",
+      savedContent: "",
+      diskContent: "",
+      diskMtime: 0,
+      diskSize: 0,
+      dirty: false,
+      reloadToken: s.reloadToken + 1,
+      loading: true,
+      error: null,
+    }));
     try {
       const tree = await loadDir(path);
+      if (gen !== workspaceGeneration) return;
       const expanded = new Set<string>();
       // 默认展开第一层轻量目录（并行加载）；重目录保持折叠、按需展开
       await Promise.all(
@@ -286,6 +369,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
             node.children = await loadDir(node.path);
           }),
       );
+      if (gen !== workspaceGeneration) return;
       set({
         rootPath: path,
         rootName: pathUtil.name(path),
@@ -307,7 +391,9 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
       }
       get().loadRecent();
     } catch (err) {
-      set({ loading: false, error: String(err) });
+      if (gen === workspaceGeneration) {
+        set({ loading: false, error: String(err) });
+      }
     }
   },
 
@@ -361,12 +447,15 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
   }),
 
   refresh: async (expandedOverride, extraState) => {
-    dirCache.clear();
+    invalidateDirCache();
     const { rootPath, expanded, activePath } = get();
     if (!rootPath) return;
+    const gen = workspaceGeneration;
+    const rGen = ++refreshGeneration;
     const targetExpanded = expandedOverride ?? expanded;
     try {
       const tree = await loadDir(rootPath);
+      if (gen !== workspaceGeneration || rGen !== refreshGeneration || get().rootPath !== rootPath) return;
       // 保留展开状态，并行重新加载已展开目录（含本次新展开的目录）
       const reload = async (nodes: TreeNode[]): Promise<TreeNode[]> => {
         await Promise.all(
@@ -380,6 +469,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
         return nodes;
       };
       await reload(tree);
+      if (gen !== workspaceGeneration || rGen !== refreshGeneration || get().rootPath !== rootPath) return;
       // 单步原子更新所有状态，绝不呈现未加载 children 的半成品中间帧
       set({
         tree,
@@ -387,17 +477,21 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
         ...(extraState ?? {}),
       });
       // 活动文件被外部删除时提示
-      if (activePath) {
+      if (activePath && get().activePath === activePath) {
         const stat = await fs.stat(activePath);
+        if (gen !== workspaceGeneration || get().activePath !== activePath) return;
         if (!stat.exists) set({ error: "当前文件已在外部被删除或移动" });
       }
     } catch (err) {
-      set({ error: String(err) });
+      if (gen === workspaceGeneration && get().rootPath === rootPath) {
+        set({ error: String(err) });
+      }
     }
   },
 
   toggleExpand: async (path) => {
-    const { expanded, tree } = get();
+    const { expanded, tree, rootPath } = get();
+    const gen = workspaceGeneration;
     const next = new Set(expanded);
     if (next.has(path)) {
       next.delete(path);
@@ -425,8 +519,10 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
       });
       try {
         const children = await loadDir(path);
+        if (gen !== workspaceGeneration || get().rootPath !== rootPath) return;
         set({ tree: updateNode(get().tree, path, (n) => ({ ...n, children })) });
       } catch (err) {
+        if (gen !== workspaceGeneration || get().rootPath !== rootPath) return;
         set({
           tree: updateNode(get().tree, path, (n) => ({ ...n, children: null })),
           error: String(err),
@@ -440,18 +536,22 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
   expandFolder: async (path) => {
     const { expanded, tree, rootPath } = get();
     if (!path || path === rootPath || expanded.has(path)) return;
+    const gen = workspaceGeneration;
     const next = new Set(expanded);
     next.add(path);
     const node = findNode(tree, path);
     if (node?.isDir && node.children === null) {
       try {
         const children = await loadDir(path);
+        if (gen !== workspaceGeneration || get().rootPath !== rootPath) return;
         set({
           expanded: next,
           tree: updateNode(get().tree, path, (n) => ({ ...n, children })),
         });
       } catch (err) {
-        set({ expanded: next, error: String(err) });
+        if (gen === workspaceGeneration && get().rootPath === rootPath) {
+          set({ expanded: next, error: String(err) });
+        }
       }
     } else {
       set({ expanded: next });
@@ -461,6 +561,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
   expandTo: async (path) => {
     const { rootPath, expanded } = get();
     if (!rootPath) return;
+    const gen = workspaceGeneration;
     const next = new Set(expanded);
     let dir = pathUtil.parent(path);
     const toLoad: string[] = [];
@@ -473,6 +574,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
     for (const d of toLoad.reverse()) {
       try {
         const children = await loadDir(d);
+        if (gen !== workspaceGeneration || get().rootPath !== rootPath) return;
         set({ tree: updateNode(get().tree, d, (n) => ({ ...n, children })) });
       } catch {
         /* 目录可能已不存在 */
@@ -507,6 +609,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
   clearSelection: () => set({ selected: new Set(), anchorPath: null }),
 
   openFile: async (path) => {
+    diagLog("info", "workspace.openFile", `path=${pathUtil.name(path)}`);
     const { activePath } = get();
     if (path === activePath) {
       // 搜索/快速打开跳转到当前文件时，文件树选中项也要跟随
@@ -603,21 +706,23 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
     const { savedContent, activePath } = get();
     const dirty = text !== savedContent;
     set({ content: text, dirty });
-    if (dirty && activePath && !activePath.startsWith("help://")) {
+    if (dirty && !activePath?.startsWith("help://")) {
+      const draftName = activePath ? (pathUtil.name(activePath) || "autosave-draft.md") : "未命名.md";
       if (isTauri()) {
         invoke("setting.saveUnsavedDraft", {
-          name: pathUtil.name(activePath) || "autosave-draft.md",
+          name: draftName,
           content: text,
         }).catch(() => {});
       }
       try {
-        localStorage.setItem("arbor.latest_draft", JSON.stringify({ name: pathUtil.name(activePath), content: text }));
+        localStorage.setItem("arbor.latest_draft", JSON.stringify({ name: draftName, content: text }));
       } catch { /* ignore */ }
     }
-    // 自动保存（800ms 防抖；设置在 UI store 里控制开关，这里默认开启）
+    // 自动保存（800ms 防抖；设置在 UI store 里控制开关，这里默认开启；未落盘的新文档不弹自动保存窗）
     if (dirty && activePath && !activePath.startsWith("untitled://") && useUiAutoSave()) {
       if (autoSaveTimer) clearTimeout(autoSaveTimer);
       autoSaveTimer = setTimeout(() => {
+        diagLog("info", "workspace.autoSaveTimer", `path=${pathUtil.name(activePath)}`);
         get().save();
       }, 800);
     }
@@ -626,7 +731,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
   // 编辑器内部事务变更时立即标记未保存，避免防抖窗口期内切走或手动保存误判为未修改。
   markDirty: () => {
     const { activePath, dirty } = get();
-    if (!activePath || activePath.startsWith("help://") || dirty) return;
+    if (activePath?.startsWith("help://") || dirty) return;
     set({ dirty: true });
   },
 
@@ -683,80 +788,91 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
     return reloadedDoc;
   },
 
-  save: async (opts) => {
+  ensureSavedBeforeExit: () => ensureSavedBeforeSwitch(),
+
+  save: (opts) => {
+    diagLog("info", "workspace.save", `enter dirty=${get().dirty} inFlight=${saveInFlightCount}`);
     flushActiveEditor();
     if (autoSaveTimer) {
       clearTimeout(autoSaveTimer);
       autoSaveTimer = null;
     }
-    while (savePromise) {
-      await savePromise;
-    }
-    const executeSave = async (): Promise<boolean> => {
+    return withSaveLock(async () => {
+      saveInFlightCount++;
       try {
         flushActiveEditor();
-        const { activePath, content, dirty } = get();
-        if (!activePath || activePath.startsWith("help://")) return false;
+        const { activePath, content, dirty, rootPath } = get();
+        if (activePath?.startsWith("help://")) return false;
         let targetPath = activePath;
-        if (targetPath.startsWith("untitled://")) {
-          if (!isTauri()) return true;
-          const defaultName = targetPath.replace(/^untitled:\/\//, "") || "未命名.md";
+        if (!targetPath || targetPath.startsWith("untitled://")) {
+          if (!dirty && !content && !opts?.force) return true;
+          const defaultExt = String(useUi.getState().prefs.defaultFileExt ?? "md").replace(/^\./, "") || "md";
+          const defaultName = targetPath?.startsWith("untitled://")
+            ? targetPath.replace(/^untitled:\/\//, "") || `未命名.${defaultExt}`
+            : `未命名.${defaultExt}`;
+          const defaultPath = rootPath ? pathUtil.join(rootPath, defaultName) : defaultName;
           const res = await invoke<{ canceled: boolean; filePath: string | null }>("dialog.showSaveDialog", {
-            title: "保存文档",
-            defaultPath: defaultName,
+            title: t("保存文档"),
+            defaultPath,
             filters: [{ name: "Markdown", extensions: ["md", "markdown", "txt"] }],
           }).catch(() => null);
           if (!res || res.canceled || !res.filePath) return false;
           targetPath = res.filePath;
-          set({ activePath: targetPath });
         } else if (!dirty && !opts?.force) {
           return true;
         }
-        // 保存时插入末尾换行符（偏好设置）
-        let out = finalNewlineEnabled && content.length > 0 && !content.endsWith("\n") ? content + "\n" : content;
-        const eol = useUi.getState().prefs.defaultEol;
-        if (eol === "crlf") {
-          out = out.replace(/\r?\n/g, "\r\n");
-        }
-        const wrote: unknown = await fs.writeFile(targetPath, out);
-        if (wrote === false) {
-          throw new Error("writeFile returned false");
-        }
-        const st = await fs.stat(targetPath).catch(() => null);
-        const diskMtime = st?.mtime ?? get().diskMtime;
-        const diskSize = st?.size ?? out.length;
-        // 内存编辑态统一以 LF 为基线（避免 CodeMirror / Milkdown 的 \n 序列化与 CRLF 落盘串产生假差异）；
-        // 仅磁盘快照 diskContent 保留真实落盘文本（含 \r\n）。
-        const editorBaseline = eol === "crlf" ? out.replace(/\r\n/g, "\n") : out;
-        const currentContent = get().content;
-        if (currentContent === content || currentContent === editorBaseline) {
-          set({
-            content: editorBaseline,
-            savedContent: editorBaseline,
-            diskContent: out,
-            diskMtime,
-            diskSize,
-            dirty: false,
-          });
-        } else {
-          set({
-            savedContent: editorBaseline,
-            diskContent: out,
-            diskMtime,
-            diskSize,
-            dirty: true,
-          });
-        }
-        return true;
+        diagLog("info", "workspace.save", `commit target=${pathUtil.name(targetPath)} len=${content.length}`);
+        return await commitSaveToPath(targetPath, content);
       } catch (err) {
+        diagLog("error", "workspace.save", `error=${String(err)}`);
         set({ error: `保存失败：${err}` });
         return false;
       } finally {
-        savePromise = null;
+        saveInFlightCount = Math.max(0, saveInFlightCount - 1);
       }
-    };
-    savePromise = executeSave();
-    return savePromise;
+    });
+  },
+
+  saveAs: () => {
+    diagLog("info", "workspace.saveAs", `enter inFlight=${saveInFlightCount}`);
+    flushActiveEditor();
+    if (autoSaveTimer) {
+      clearTimeout(autoSaveTimer);
+      autoSaveTimer = null;
+    }
+    return withSaveLock(async () => {
+      saveInFlightCount++;
+      try {
+        flushActiveEditor();
+        const { activePath, content, rootPath } = get();
+        const defaultExt = String(useUi.getState().prefs.defaultFileExt ?? "md").replace(/^\./, "") || "md";
+        let defaultPath: string;
+        if (activePath && !activePath.startsWith("help://") && !activePath.startsWith("untitled://")) {
+          defaultPath = activePath;
+        } else {
+          const baseName = activePath?.startsWith("untitled://")
+            ? activePath.replace(/^untitled:\/\//, "")
+            : activePath?.startsWith("help://")
+              ? `${activePath.replace(/^help:\/\//, "").replace(/\.md$/i, "")}.${defaultExt}`
+              : `未命名.${defaultExt}`;
+          const safeName = baseName || `未命名.${defaultExt}`;
+          defaultPath = rootPath ? pathUtil.join(rootPath, safeName) : safeName;
+        }
+        const res = await invoke<{ canceled: boolean; filePath: string | null }>("dialog.showSaveDialog", {
+          title: t("另存为"),
+          defaultPath,
+          filters: [{ name: "Markdown", extensions: ["md", "markdown", "txt"] }],
+        }).catch(() => null);
+        if (!res || res.canceled || !res.filePath) return false;
+        return await commitSaveToPath(res.filePath, content);
+      } catch (err) {
+        diagLog("error", "workspace.saveAs", `error=${String(err)}`);
+        set({ error: `保存失败：${err}` });
+        return false;
+      } finally {
+        saveInFlightCount = Math.max(0, saveInFlightCount - 1);
+      }
+    });
   },
 
   createFile: async (parentDir, name) => {
@@ -953,14 +1069,14 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
         !activePath ||
         activePath.startsWith("help://") ||
         getPreviewKind(pathUtil.name(activePath)) ||
-        savePromise !== null
+        saveInFlightCount > 0
       ) {
         return;
       }
       try {
         const st = await fs.stat(activePath);
         if (!st?.exists || st.isDir) return;
-        if (get().activePath !== activePath || savePromise !== null) return;
+        if (get().activePath !== activePath || saveInFlightCount > 0) return;
 
         // 优先比对磁盘 mtime 与文件大小：Windows 拖动/聚焦窗口会高频触发 focus，元数据未变直接跳过
         if (diskMtime > 0 && st.mtime === diskMtime && st.size === diskSize) {
@@ -968,7 +1084,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
         }
 
         const diskText = await fs.readFile(activePath);
-        if (get().activePath !== activePath || savePromise !== null) return;
+        if (get().activePath !== activePath || saveInFlightCount > 0) return;
 
         // 与磁盘原始文本（diskContent）比对，避免因 CRLF 换行或编辑器规范化序列化造成误判
         if (diskText === diskContent) {

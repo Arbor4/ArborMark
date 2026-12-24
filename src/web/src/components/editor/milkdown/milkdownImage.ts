@@ -10,8 +10,10 @@ import type { EditorView } from "@milkdown/prose/view";
 import { useLightbox } from "@/stores/lightbox";
 import { useWorkspace } from "@/stores/workspace";
 import { pathUtil } from "@/bridge/fs";
+import { invoke, isTauri } from "@/bridge/ipc";
 import { t } from "@/bridge/i18n";
 import { resolveImageSrcAsync, MAGNIFIER_SVG } from "../imageSrc";
+import { pickLocalImagePaths, preferredImageInsertMode, resolveImagePathEntries } from "../imageInsert";
 
 export const imageView = $view(imageSchema.node, () => (initialNode, view: EditorView, getPos) => {
   let node: ProseNode = initialNode;
@@ -41,8 +43,28 @@ export const imageView = $view(imageSchema.node, () => (initialNode, view: Edito
 
   const posOf = () => (typeof getPos === "function" ? getPos() : undefined);
 
-  /** 选择本地图片 → 回调（相对文档目录路径或 data URI）。占位框与编辑行共用。 */
+  /** 选择本地图片 → 回调（默认路径，或按偏好输出 Base64 data URI）。占位框与编辑行共用。 */
   const openFilePicker = (cb: (src: string, name: string) => void) => {
+    const asBase64 = preferredImageInsertMode() === "base64";
+    if (isTauri()) {
+      void (async () => {
+        const picked = await pickLocalImagePaths(false);
+        const abs = picked[0];
+        if (!abs) return;
+        const name = pathUtil.name(abs);
+        if (asBase64) {
+          const dataUrl = await invoke<string | null>("images.readDataUrl", { path: abs }).catch(() => null);
+          if (dataUrl) {
+            cb(dataUrl, name);
+            return;
+          }
+        }
+        const entries = await resolveImagePathEntries([abs]);
+        const dest = entries[0]?.dest ?? abs;
+        cb(dest, name);
+      })();
+      return;
+    }
     const input = document.createElement("input");
     input.type = "file";
     input.accept = "image/*";
@@ -50,7 +72,7 @@ export const imageView = $view(imageSchema.node, () => (initialNode, view: Edito
       const f = input.files?.[0];
       if (!f) return;
       const p = (f as File & { path?: string }).path;
-      if (p) {
+      if (p && !asBase64) {
         const active = useWorkspace.getState().activePath;
         const docDir = active ? pathUtil.parent(active) : "";
         cb(docDir && pathUtil.isUnder(p, docDir) ? p.slice(docDir.length + 1) : p, f.name);

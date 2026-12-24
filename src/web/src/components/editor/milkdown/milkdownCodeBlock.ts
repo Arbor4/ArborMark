@@ -8,8 +8,7 @@ import { $view, $prose } from "@milkdown/utils";
 import { codeBlockSchema } from "@milkdown/preset-commonmark";
 import { editorViewCtx } from "@milkdown/core";
 import { paintCodeFind } from "../findSync";
-import { TextSelection, NodeSelection, Plugin, PluginKey, type Transaction } from "@milkdown/prose/state";
-import { liftListItem } from "@milkdown/prose/schema-list";
+import { TextSelection, NodeSelection, Plugin, PluginKey } from "@milkdown/prose/state";
 import { Decoration } from "@milkdown/prose/view";
 import { DecorationSet } from "prosemirror-view";
 import hljs from "highlight.js/lib/common";
@@ -489,12 +488,20 @@ export function getCodeBlockView(ctx: { get: (k: typeof editorViewCtx) => Editor
   return ctx.get(editorViewCtx);
 }
 
-/** 视为「整块」的节点：代码块 / 表格 / 图表 / 公式块 / HTML 块等，删除时整块移除。 */
+const WHOLE_BLOCKS = new Set([
+  "code_block",
+  "table",
+  "diagram",
+  "math_block",
+  "html_block",
+  "html_details",
+  "hr",
+  "frontmatter",
+]);
+
+/** 视为「整块」的节点：代码块 / 表格 / 图表 / 公式块 / HTML 块 / 分隔线等原子块，删除时整块移除（不含列表与引用容器）。 */
 function isWholeBlock(n: ProseNode): boolean {
-  return (
-    ["code_block", "table", "diagram", "math_block", "html_block", "html_details"].includes(n.type.name) ||
-    (!n.isTextblock && n.type.name !== "paragraph")
-  );
+  return WHOLE_BLOCKS.has(n.type.name);
 }
 
 /**
@@ -525,6 +532,12 @@ export function placeBlockCaret(view: EditorView, x: number, y: number): boolean
     view.dispatch(view.state.tr.setSelection(TextSelection.near(doc.resolve(pos), bias)).scrollIntoView());
     view.focus();
   };
+  // 空文档（仅单个空文本块）：点击编辑区任意位置都直接落到首行，不追加多余空行
+  const first = doc.firstChild;
+  if (doc.childCount === 1 && first && first.isTextblock && first.content.size === 0) {
+    caretAt(1, 1);
+    return true;
+  }
   const selectBlock = (pos: number) => {
     const node = doc.nodeAt(pos);
     if (!node || node.isText || node.isInline) return false;
@@ -557,7 +570,7 @@ export function placeBlockCaret(view: EditorView, x: number, y: number): boolean
     view.focus();
   };
   let pos = 0;
-  let last: { start: number; end: number } | null = null;
+  let last: { start: number; end: number; node: ProseNode } | null = null;
   for (let i = 0; i < doc.childCount; i++) {
     const child = doc.child(i);
     const dom = view.nodeDOM(pos) as HTMLElement | null;
@@ -565,7 +578,7 @@ export function placeBlockCaret(view: EditorView, x: number, y: number): boolean
     const end = pos + child.nodeSize;
     pos = end;
     if (!dom) continue;
-    last = { start, end };
+    last = { start, end, node: child };
     const r = blockRect(dom, child);
     if (y < r.top) {
       if (isWholeBlock(child)) beforeBlock(start);
@@ -579,14 +592,33 @@ export function placeBlockCaret(view: EditorView, x: number, y: number): boolean
       if (isWholeBlock(child)) {
         if (right) afterBlock(end);
         else beforeBlock(start);
+      } else if (child.isTextblock) {
+        caretAt(right ? end : start, right ? -1 : 1);
       } else {
+        // 容器块（列表 / 引用 / 提示块）：左右留白点击落到对应行的行首/行尾，不强行插段或整块选中
+        const clampedX = Math.max(r.left + 26, Math.min(x, r.right - 6));
+        const hit = view.posAtCoords({ left: clampedX, top: y });
+        if (hit) {
+          const $hit = doc.resolve(hit.pos);
+          if ($hit.parent.isTextblock) {
+            caretAt(right ? $hit.end($hit.depth) : $hit.start($hit.depth), right ? -1 : 1);
+            return true;
+          }
+        }
         caretAt(right ? end : start, right ? -1 : 1);
       }
       return true;
     }
   }
-  if (last) afterBlock(last.end);
-  else caretAt(doc.content.size, 1);
+  if (last) {
+    if (last.node.isTextblock && last.node.content.size === 0) {
+      caretAt(last.start + 1, 1);
+    } else {
+      afterBlock(last.end);
+    }
+  } else {
+    caretAt(doc.content.size, 1);
+  }
   return true;
 }
 
@@ -735,50 +767,6 @@ export const codeBlockEscapePlugin = $prose(
 
           if (!sel.empty) return false;
           const $from = sel.$from;
-          // 空列表项行首 Backspace：嵌套→提升一级；顶层独子→整行删除；
-          // 顶层空壳带子列表→提升并去掉空壳，保留子任务。
-          if (key === "Backspace" && $from.parent.isTextblock && $from.parentOffset === 0 && $from.parent.content.size === 0) {
-            let itemDepth = -1;
-            for (let d = $from.depth; d > 0; d--) {
-              if ($from.node(d).type.name === "list_item") { itemDepth = d; break; }
-            }
-            if (itemDepth > 0) {
-              const item = $from.node(itemDepth);
-              const list = $from.node(itemDepth - 1);
-              const nested = itemDepth - 2 >= 0 && $from.node(itemDepth - 2).type.name === "list_item";
-              const itemType = view.state.schema.nodes.list_item;
-              if (nested) {
-                return liftListItem(itemType)(view.state, view.dispatch, view);
-              }
-              const itemPos = $from.before(itemDepth);
-              if (item.childCount === 1) {
-                const listPos = $from.before(itemDepth - 1);
-                const tr = view.state.tr.delete(itemPos, itemPos + item.nodeSize);
-                const rest = tr.doc.nodeAt(listPos);
-                if (rest && rest.type === list.type && rest.childCount === 0) tr.delete(listPos, listPos + rest.nodeSize);
-                if (tr.doc.content.size === 0) tr.insert(0, para());
-                view.dispatch(tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(itemPos, tr.doc.content.size)), 1)).scrollIntoView());
-                return true;
-              }
-              let lifted: Transaction | null = null;
-              const ok = liftListItem(itemType)(view.state, (t) => { lifted = t; }, view);
-              const base = lifted as Transaction | null;
-              if (ok && base) {
-                let tr: Transaction = base;
-                const $p = tr.selection.$from;
-                let caret = tr.selection.from;
-                if ($p.parent.isTextblock && $p.parent.content.size === 0 && $p.depth >= 1 && $p.node($p.depth - 1).type.name !== "list_item") {
-                  const pos = $p.before($p.depth);
-                  tr = tr.delete(pos, pos + $p.parent.nodeSize);
-                  caret = pos;
-                }
-                if (tr.doc.content.size === 0) tr.insert(0, para());
-                view.dispatch(tr.setSelection(TextSelection.near(tr.doc.resolve(Math.min(caret, tr.doc.content.size)), 1)).scrollIntoView());
-                return true;
-              }
-              return false;
-            }
-          }
           /* 空表格：首格行首 Backspace / 末格行尾 Delete → 删除整个表格。
              位置沿 table→row→cell→paragraph 首/末子链推算，非空表格不触发。 */
           if (isDelete && $from.parent.isTextblock) {

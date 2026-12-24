@@ -828,6 +828,11 @@ export async function mockInvoke(channel: string, payload: Record<string, unknow
       return searchContent(p.root ?? ROOT, p.query ?? "", payload);
     case "dialog.showOpenDialog":
       return { canceled: false, filePaths: [ROOT] };
+    case "dialog.showSaveDialog": {
+      const raw = String(p.defaultPath ?? "未命名.md").trim() || "未命名.md";
+      const filePath = raw.startsWith("/") ? raw : `${ROOT}/${raw}`;
+      return { canceled: false, filePath };
+    }
     case "setting.loadAll":
       return Object.fromEntries(settings);
     case "setting.put":

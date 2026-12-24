@@ -4,13 +4,14 @@
  * 回退 CM6（源码态）文本命令。md() 返回命令是否真正应用，避免静默失效。
  */
 import { toggleMark, setBlockType, wrapIn } from "@milkdown/prose/commands";
-import { wrapInList, liftListItem } from "@milkdown/prose/schema-list";
+import { liftListItem } from "@milkdown/prose/schema-list";
 import { editorViewCtx, schemaCtx } from "@milkdown/core";
 import { TextSelection } from "@milkdown/prose/state";
 import type { EditorView } from "@milkdown/prose/view";
 import type { Schema, NodeType, Node as ProseNode } from "@milkdown/prose/model";
 import { getMilkdown, getCm6, notifyUserEdit } from "./activeEditor";
 import { wrapSelectionForToolbar, insertAtCursor, toggleLinePrefixForToolbar } from "./toolbarActions";
+import { toggleMilkdownList, type ListKind } from "./milkdown/milkdownList";
 import { useUi } from "@/stores/ui";
 
 type PMCommand = (state: any, dispatch?: any, view?: EditorView) => boolean;
@@ -52,27 +53,8 @@ function runWrap(name: string) {
     return (wrapIn(node) as PMCommand)(view.state, view.dispatch, view);
   });
 }
-function runList(name: string) {
-  return md((view, schema) => {
-    const node = schema.nodes[name];
-    const itemType = schema.nodes.list_item;
-    if (!node || !itemType) return false;
-    const { $from } = view.state.selection;
-    let listDepth = -1;
-    for (let d = $from.depth; d > 0; d--) {
-      const t = $from.node(d).type;
-      if (t === schema.nodes.bullet_list || t === schema.nodes.ordered_list) { listDepth = d; break; }
-    }
-    if (listDepth > 0) {
-      // 同型列表 → 取消；异型列表 → 先 lift 再 wrap 转换
-      if ($from.node(listDepth).type === node) {
-        return liftListItem(itemType)(view.state, view.dispatch, view);
-      }
-      if (!liftListItem(itemType)(view.state, view.dispatch, view)) return false;
-      return (wrapInList(node) as PMCommand)(view.state, view.dispatch, view);
-    }
-    return (wrapInList(node) as PMCommand)(view.state, view.dispatch, view);
-  });
+function runList(kind: ListKind) {
+  return md((view, schema) => toggleMilkdownList(view, schema, kind));
 }
 function insertNode(name: string, attrs?: Record<string, unknown>) {
   return md((view, schema) => {
@@ -215,38 +197,13 @@ export const toolbar = {
   },
   bulletList() {
     const marker = String(useUi.getState().prefs.unorderedListMarker ?? "-");
-    if (!runList("bullet_list")) toggleLinePrefixForToolbar(`${marker} `);
+    if (!runList("bullet")) toggleLinePrefixForToolbar(`${marker} `);
   },
   orderedList() {
-    if (!runList("ordered_list")) toggleLinePrefixForToolbar("1. ");
+    if (!runList("ordered")) toggleLinePrefixForToolbar("1. ");
   },
   taskList() {
-    const done = md((view, schema) => {
-      const listType = schema.nodes.bullet_list;
-      const itemType = schema.nodes.list_item;
-      if (!listType || !itemType) return false;
-      let tr = view.state.tr;
-      const { $from } = view.state.selection;
-      let inList = false;
-      for (let d = $from.depth; d > 0; d--) {
-        if ($from.node(d).type === itemType) { inList = true; break; }
-      }
-      if (!inList && !wrapInList(listType)(view.state, (t) => { tr = t; })) return false;
-      const targets: number[] = [];
-      tr.doc.nodesBetween(tr.selection.from, tr.selection.to, (node, pos) => {
-        if (node.type === itemType) targets.push(pos);
-      });
-      if (!targets.length) return false;
-      // 范围内存在非 task 项 → 全部转 task；否则全部还原普通列表项
-      const makeTask = targets.some((pos) => tr.doc.nodeAt(pos)!.attrs.checked == null);
-      for (const pos of targets) {
-        const node = tr.doc.nodeAt(pos)!;
-        tr = tr.setNodeMarkup(pos, undefined, { ...node.attrs, checked: makeTask ? false : null });
-      }
-      view.dispatch(tr);
-      return true;
-    });
-    if (!done) toggleLinePrefixForToolbar("- [ ] ");
+    if (!runList("task")) toggleLinePrefixForToolbar("- [ ] ");
   },
   link() {
     const done = md((view, schema) => {

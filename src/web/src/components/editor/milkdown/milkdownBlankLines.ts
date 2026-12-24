@@ -5,6 +5,7 @@
  * 旧版保存的孤立 <br /> 块在解析时迁移为空段落，下次保存即自愈为纯空行。
  */
 import { $remark, $node } from "@milkdown/utils";
+import { paragraphSchema } from "@milkdown/preset-commonmark";
 import { visit } from "unist-util-visit";
 
 interface MdNode {
@@ -98,3 +99,26 @@ export const docPreserveTrailing = $node("doc", () => ({
     },
   },
 }));
+
+/**
+ * 空段落序列化时确保 children 为 []（而非 undefined），
+ * 避免 mdast-util-gfm-task-list-item 对空任务项读取 node.children.length 时抛出 TypeError。
+ */
+export const paragraphEmptyChildren = paragraphSchema.extendSchema((prev) => (ctx) => {
+  const base = prev(ctx);
+  const prevToMd = base.toMarkdown;
+  return {
+    ...base,
+    toMarkdown: {
+      match: prevToMd.match,
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      runner: (state: any, node: any) => {
+        if (!node.content || node.content.size === 0) {
+          state.addNode("paragraph", []);
+          return;
+        }
+        prevToMd.runner(state, node);
+      },
+    },
+  };
+});

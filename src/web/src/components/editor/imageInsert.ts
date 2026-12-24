@@ -64,9 +64,18 @@ function actionFolder(pref: ImagePrefs): string {
 export function imageTargetDir(): string {
   const ws = useWorkspace.getState();
   const pref = imagePrefs();
-  const root = pref.base === "workspace" ? ws.rootPath ?? "" : ws.activePath ? pathUtil.parent(ws.activePath) : ws.rootPath ?? "";
-  const folder = actionFolder(pref).replace(/^\/+|\/+$/g, "");
   if (pref.action === "custom" && pref.customPath.trim().startsWith("/")) return pref.customPath.trim();
+  const hasRealActive = Boolean(
+    ws.activePath && !ws.activePath.startsWith("untitled://") && !ws.activePath.startsWith("help://"),
+  );
+  const root =
+    pref.base === "workspace"
+      ? (ws.rootPath ?? "")
+      : hasRealActive
+        ? pathUtil.parent(ws.activePath!)
+        : (ws.rootPath ?? "");
+  if (!root) return "";
+  const folder = actionFolder(pref).replace(/^\/+|\/+$/g, "");
   return folder ? pathUtil.join(root, folder) : root;
 }
 
@@ -92,9 +101,17 @@ export function destFor(absPath: string): string {
   const ws = useWorkspace.getState();
   let dest = absPath;
   let isRelative = false;
-  if (pref.relative && ws.activePath) {
+  if (
+    pref.relative &&
+    ws.activePath &&
+    !ws.activePath.startsWith("untitled://") &&
+    !ws.activePath.startsWith("help://")
+  ) {
     const docDir = pathUtil.parent(ws.activePath);
-    if (pathUtil.isUnder(absPath, docDir)) { dest = absPath.slice(docDir.length + 1); isRelative = true; }
+    if (docDir && pathUtil.isUnder(absPath, docDir)) {
+      dest = absPath.slice(docDir.length + 1);
+      isRelative = true;
+    }
   }
   if (pref.addDotSlash && isRelative && !dest.startsWith("./") && !dest.startsWith("../")) dest = `./${dest}`;
   return pref.escape ? escapeUrl(dest) : dest;
@@ -173,28 +190,42 @@ async function uploadLocalImages(paths: string[]): Promise<Map<string, string>> 
   return result;
 }
 
-/** 桌面端：把真实图片路径复制进目标目录（含模板改名）或上传图床，返回插入 Markdown。 */
-export async function insertImagePaths(paths: string[]): Promise<string> {
+export type ImageInsertFormat = "path" | "base64";
+
+/** 本地图片插入格式偏好：默认插入图片路径（"path"），也可设为 Base64 内嵌（"base64"）。 */
+export function preferredImageInsertMode(): ImageInsertFormat {
+  return useUi.getState().prefs.imgInsertMode === "base64" ? "base64" : "path";
+}
+
+/** 桌面端唤起原生多/单图选择器，返回本机文件系统路径数组。 */
+export async function pickLocalImagePaths(multiple = true): Promise<string[]> {
+  if (!isTauri()) return [];
+  const res = await invoke<unknown>("images.insertLocalImage", { multiple }).catch(() => []);
+  return Array.isArray(res) ? res.filter((p): p is string => typeof p === "string" && p.length > 0) : [];
+}
+
+/** 按路径解析图片插入目标（应用复制到附件目录/改名/上传/相对路径规则），返回逐项 { dest, alt }。 */
+export async function resolveImagePathEntries(paths: string[]): Promise<{ dest: string; alt: string }[]> {
   const pref = imagePrefs();
   const target = imageTargetDir();
-  const lines: string[] = [];
+  const entries: { dest: string; alt: string }[] = [];
   const wantUpload = pref.action === "upload" || (pref.yamlUpload && yamlRequestsUpload());
   const localPaths = paths.filter((p) => !/^https?:/i.test(p));
   const uploadedMap = wantUpload && isTauri() ? await uploadLocalImages(localPaths) : new Map<string, string>();
 
-  const shouldCopy = pref.copy && pref.applyLocal && isTauri() && !wantUpload;
+  const shouldCopy = pref.copy && pref.applyLocal && isTauri() && !wantUpload && Boolean(target);
   if (shouldCopy) await fs.createDir(target).catch(() => false);
   for (let i = 0; i < paths.length; i++) {
     const src = paths[i];
     const isNet = /^https?:/i.test(src);
     if (isNet) {
       const local = pref.applyNetwork ? await localizeNetwork(src) : null;
-      lines.push(imageMarkdown(local ? destFor(local) : src, altFor(pathUtil.name(src))));
+      entries.push({ dest: local ? destFor(local) : src, alt: altFor(pathUtil.name(src)) });
       continue;
     }
     const remoteUrl = uploadedMap.get(src);
     if (remoteUrl) {
-      lines.push(imageMarkdown(pref.escape ? escapeUrl(remoteUrl) : remoteUrl, altFor(pathUtil.name(src))));
+      entries.push({ dest: pref.escape ? escapeUrl(remoteUrl) : remoteUrl, alt: altFor(pathUtil.name(src)) });
       continue;
     }
     if (shouldCopy) {
@@ -206,10 +237,31 @@ export async function insertImagePaths(paths: string[]): Promise<string> {
         const ok = await fs.rename(pathUtil.join(target, orig), want).catch(() => false);
         if (ok) finalName = want;
       }
-      lines.push(imageMarkdown(destFor(pathUtil.join(target, finalName)), altFor(orig)));
+      entries.push({ dest: destFor(pathUtil.join(target, finalName)), alt: altFor(orig) });
     } else {
-      lines.push(imageMarkdown(destFor(src), altFor(pathUtil.name(src))));
+      entries.push({ dest: destFor(src), alt: altFor(pathUtil.name(src)) });
     }
+  }
+  return entries;
+}
+
+/** 桌面端：把真实图片路径复制进目标目录（含模板改名）或上传图床，返回插入 Markdown。 */
+export async function insertImagePaths(paths: string[]): Promise<string> {
+  const entries = await resolveImagePathEntries(paths);
+  return entries.map((e) => imageMarkdown(e.dest, e.alt)).join("\n");
+}
+
+/** 桌面端：按本机路径读取图片并编码为 Base64 data URL，返回插入 Markdown。 */
+export async function insertImagePathsAsDataUri(paths: string[]): Promise<string> {
+  const lines: string[] = [];
+  for (const src of paths) {
+    const alt = altFor(pathUtil.name(src));
+    if (/^(https?:|data:)/i.test(src)) {
+      lines.push(imageMarkdown(src, alt));
+      continue;
+    }
+    const dataUrl = await invoke<string | null>("images.readDataUrl", { path: src }).catch(() => null);
+    lines.push(imageMarkdown(dataUrl || destFor(src), alt));
   }
   return lines.join("\n");
 }
@@ -260,16 +312,22 @@ export function attachImageHandlers(el: HTMLElement): () => void {
 
   const handle = (files: File[]) => {
     if (!files.length) return;
+    const asBase64 = preferredImageInsertMode() === "base64";
     if (isTauri()) {
       // Tauri 的 File 没有 .path：先问剪贴板要真实路径（资源管理器「复制」的文件），
-      // 有就按偏好规则走（复制到 ./assets 等）；只有位图时先落盘再走同一规则。
+      // 路径模式下复制到 ./assets 或引用路径；Base64 模式下直接内嵌 data URI。
       invoke<string[]>("clipboard.readFilePaths", {})
         .then((paths) => {
           const imgs = (Array.isArray(paths) ? paths : []).filter((p) => IMAGE_EXT_RE.test(p));
+          if (asBase64) {
+            return imgs.length && imgs.length === files.length
+              ? insertImagePathsAsDataUri(imgs)
+              : insertImageFilesDataUri(files);
+          }
           if (imgs.length && imgs.length === files.length) return insertImagePaths(imgs);
           return insertBitmapFiles(files);
         })
-        .catch(() => insertBitmapFiles(files))
+        .catch(() => (asBase64 ? insertImageFilesDataUri(files) : insertBitmapFiles(files)))
         .then((md) => md && insertAtCursor(md));
       return;
     }

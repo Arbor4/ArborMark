@@ -489,6 +489,21 @@ export function ImageSettings() {
   return (
     <div>
       <Section title={t("插入图片时")}>
+        <Row
+          label={t("本地图片插入格式")}
+          hint={t("选择图片时默认插入路径，也可改为 Base64 内嵌")}
+          control={
+            <Select
+              value={String(prefs.imgInsertMode ?? "path")}
+              onChange={(v) => setPref("imgInsertMode", v)}
+              ariaLabel={t("本地图片插入格式")}
+              options={[
+                ["path", t("图片路径（默认）")],
+                ["base64", t("Base64 内嵌")],
+              ]}
+            />
+          }
+        />
         <div className="border-b border-line py-3">
           <div className="flex items-start justify-between gap-4">
             <div className="flex shrink-0 items-center gap-2 whitespace-nowrap pt-1">

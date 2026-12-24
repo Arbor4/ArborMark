@@ -11,6 +11,7 @@ import { useUi } from "@/stores/ui";
 import { useWorkspace } from "@/stores/workspace";
 import { getAllThemes, getCurrentThemeId, subscribeThemes } from "@/theme/registry";
 import { isTauri, invoke } from "@/bridge/ipc";
+import { diagLog } from "@/bridge/logger";
 
 type MenuState = { state?: boolean; enabled?: boolean };
 type States = Record<string, MenuState>;
@@ -240,7 +241,11 @@ let timer: ReturnType<typeof setTimeout> | null = null;
 
 export function syncMenuStates() {
   if (!isTauri()) return;
-  invoke("menu.update", computeMenuStates()).catch(() => {});
+  try {
+    invoke("menu.update", computeMenuStates()).catch(() => {});
+  } catch (err) {
+    diagLog("error", "menuState.sync", String(err));
+  }
 }
 
 export function rebuildThemeMenu() {

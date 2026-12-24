@@ -176,21 +176,36 @@ pub fn select_image_save_path(
     })
 }
 
-/// `images.insertLocalImage(cb)`：弹多选框选本地图片，回调 `handleSelectedPaths`。
+/// `images.insertLocalImage({multiple})`：弹框选本地图片，返回归一化路径数组。
 ///
-/// 渲染层回调签名 `handleSelectedPaths(filePaths)`（image-edit.js:1421）。
-pub fn insert_local_image(app: &tauri::AppHandle) -> Result<Value, String> {
-    let picked = app
-        .dialog()
-        .file()
-        .add_filter("Images", &["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "ico"])
-        .blocking_pick_files();
-    let paths: Vec<String> = picked
-        .unwrap_or_default()
-        .iter()
-        .map(|p| p.to_string())
-        .collect();
-    Ok(json!(paths))
+/// 渲染层按 `multiple`（默认 true）接收本机真实路径数组，不再受 `<input type="file">` 无 `.path` 限制。
+pub async fn insert_local_image(app: tauri::AppHandle, payload: Value) -> Result<Value, String> {
+    let multiple = payload
+        .get("multiple")
+        .and_then(Value::as_bool)
+        .unwrap_or(true);
+    tauri::async_runtime::spawn_blocking(move || {
+        let builder = app.dialog().file().add_filter(
+            "Images",
+            &["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "ico", "avif"],
+        );
+        let paths: Vec<String> = if multiple {
+            builder
+                .blocking_pick_files()
+                .unwrap_or_default()
+                .iter()
+                .map(|p| crate::paths::native(&p.to_string()))
+                .collect()
+        } else {
+            builder
+                .blocking_pick_file()
+                .map(|p| vec![crate::paths::native(&p.to_string())])
+                .unwrap_or_default()
+        };
+        Ok(json!(paths))
+    })
+    .await
+    .map_err(|e| format!("选择图片对话框异常: {e}"))?
 }
 
 /// `images.prepImageMove({folder})`：确保目标目录存在（旧版返回 "success" 才继续）。

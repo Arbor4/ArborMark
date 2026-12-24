@@ -838,12 +838,13 @@ pub fn sync_change(
 }
 
 /// `controller.showErrorDialog(msg)`：错误提示框（图床上传未配置等场景）。
-pub fn show_error_dialog(app: &AppHandle, payload: &Value) -> Result<Value, String> {
+pub async fn show_error_dialog(app: &AppHandle, payload: &Value) -> Result<Value, String> {
     let message = payload.as_str().unwrap_or("");
     crate::ipc::dialog::show_message(
-        app,
-        &json!({ "type": "error", "message": message, "buttons": ["OK"] }),
+        app.clone(),
+        json!({ "type": "error", "message": message, "buttons": ["OK"] }),
     )
+    .await
 }
 
 /// `controller.startDrag(itemPath)`：mac 把库文件拖出到 Finder。

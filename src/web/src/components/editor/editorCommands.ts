@@ -5,7 +5,7 @@
 import { EditorSelection } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { toggleMark, setBlockType, wrapIn, lift } from "@milkdown/prose/commands";
-import { wrapInList, liftListItem, sinkListItem } from "@milkdown/prose/schema-list";
+import { liftListItem, sinkListItem } from "@milkdown/prose/schema-list";
 import { editorViewCtx, schemaCtx, serializerCtx, parserCtx } from "@milkdown/core";
 import { TextSelection } from "@milkdown/prose/state";
 import type { EditorView as PMView } from "@milkdown/prose/view";
@@ -16,6 +16,7 @@ import { getMilkdown } from "./activeEditor";
 import { useUi } from "@/stores/ui";
 import { insertAtCursor, wrapSelectionForToolbar, toggleLinePrefixForToolbar } from "./toolbarActions";
 import { toolbar, convertSelectionToCodeBlock, dispatchBlockInsert } from "./toolbarCommands";
+import { setMilkdownTaskStatus } from "./milkdown/milkdownList";
 
 function cm(): EditorView | null {
   return getEditorView();
@@ -375,21 +376,7 @@ export const stylize = {
     UserOp.moreIndent();
   },
   toggleTaskStatus(done: boolean) {
-    if (pmDo((v, schema) => {
-      const itemType = schema.nodes.list_item;
-      if (!itemType) return false;
-      let item = ancestor(v, "list_item");
-      let tr = v.state.tr;
-      if (!item) {
-        if (!run(wrapInList(schema.nodes.bullet_list))(v)) return false;
-        item = ancestor(v, "list_item");
-        if (!item) return false;
-        tr = v.state.tr;
-      }
-      tr = tr.setNodeMarkup(item.pos, undefined, { ...item.node.attrs, checked: done });
-      v.dispatch(tr);
-      return true;
-    })) return;
+    if (pmDo((v, schema) => setMilkdownTaskStatus(v, schema, done))) return;
     const v = cm(); if (!v) return;
     const line = v.state.doc.lineAt(v.state.selection.main.head);
     const mark = done ? "[x]" : "[ ]";

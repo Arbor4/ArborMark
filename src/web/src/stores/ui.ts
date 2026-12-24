@@ -147,6 +147,7 @@ export const DEFAULT_PREFS: Record<string, boolean | string | number> = {
   // 图片
   useRelativePathForImg: true,
   autoEscapeImageURL: true,
+  imgInsertMode: "path",
   imgInsertAction: "assets",
   imgApplyLocal: true,
   imgApplyNetwork: false,

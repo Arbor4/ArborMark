@@ -19,7 +19,14 @@ import { applyTheme, getAllThemes } from "@/theme/registry";
 import { renderMarkdown } from "@/components/editor/preview";
 import { getEditorView } from "@/components/editor/codemirror/EditorHost";
 import { copySelectionAs } from "@/components/editor/selectionCopy";
-import { insertImagePaths, insertImageFilesDataUri, insertAtCursor } from "@/components/editor/imageInsert";
+import {
+  insertImagePaths,
+  insertImagePathsAsDataUri,
+  insertImageFilesDataUri,
+  insertAtCursor,
+  pickLocalImagePaths,
+  preferredImageInsertMode,
+} from "@/components/editor/imageInsert";
 import { readClipboardText } from "@/bridge/clipboard";
 import { useUpdater } from "@/stores/updater";
 import * as EC from "@/components/editor/editorCommands";
@@ -263,6 +270,15 @@ export function installMenuBridge() {
 
   const imgEdit = {
     insertLocalImages: async () => {
+      const asBase64 = preferredImageInsertMode() === "base64";
+      if (isTauri()) {
+        const paths = await pickLocalImagePaths(true);
+        if (!paths.length) return;
+        const md = asBase64 ? await insertImagePathsAsDataUri(paths) : await insertImagePaths(paths);
+        insertAtCursor(md);
+        ui().toast(`已插入 ${paths.length} 张图片`, "success");
+        return;
+      }
       const input = document.createElement("input");
       input.type = "file";
       input.accept = "image/*";
@@ -271,7 +287,10 @@ export function installMenuBridge() {
         const files = [...(input.files ?? [])];
         if (!files.length) return;
         const paths = files.map((f) => (f as File & { path?: string }).path).filter((p): p is string => Boolean(p));
-        const md = paths.length === files.length ? await insertImagePaths(paths) : await insertImageFilesDataUri(files);
+        const md =
+          !asBase64 && paths.length === files.length
+            ? await insertImagePaths(paths)
+            : await insertImageFilesDataUri(files);
         insertAtCursor(md);
         ui().toast(`已插入 ${files.length} 张图片`, "success");
       };
@@ -404,19 +423,7 @@ export function installMenuBridge() {
     quickOpen: () => ui().setQuickOpen(true),
     globalSearch: () => ui().setGlobalSearch(true),
     save: () => ws().save({ force: true }).then((ok) => ok && ui().toast("已保存", "success")),
-    saveAs: async () => {
-      const name = window.prompt("另存为（文件名）", `${activeName()}.md`);
-      if (!name) return;
-      const root = ws().rootPath ?? "";
-      const path = `${root}/${name}`;
-      await fs.writeFile(path, activeContent());
-      await ws().refresh();
-      await ws().openFile(path);
-      ui().toast(`已另存为 ${name}`, "success", {
-        label: "打开所在文件夹",
-        run: () => fs.showInFolder(path),
-      });
-    },
+    saveAs: () => ws().saveAs().then((ok) => ok && ui().toast("已保存", "success")),
     saveAll: () => ws().save({ force: true }).then((ok) => ok && ui().toast("已保存全部", "success")),
     moveTo: async () => {
       const dest = window.prompt("移动到文件夹路径");

@@ -16,6 +16,7 @@ import { EditorArea } from "@/components/editor/EditorArea";
 import { stylize } from "@/components/editor/editorCommands";
 import { ConfirmDialog, Toasts } from "@/components/common";
 import { isTauri, invoke, listen } from "@/bridge/ipc";
+import { installGlobalErrorLogging } from "@/bridge/logger";
 import { fs, pathUtil } from "@/bridge/fs";
 import { toClientPoint, sidebarElementAt, dragSession } from "@/components/files/dragSession";
 import { getShortcutCombo, matchesCombo } from "@/bridge/shortcuts";
@@ -60,6 +61,7 @@ export default function App() {
 
   /* 启动：主题 → 界面缩放 → 工作区（Tauri 下回报渲染层就绪并消费启动参数 targetFile） */
   useEffect(() => {
+    installGlobalErrorLogging();
     const z = Number(useUi.getState().prefs.uiZoom ?? 100);
     if (z !== 100) document.documentElement.style.zoom = `${z}%`;
     initThemes().then(async () => {
@@ -97,6 +99,33 @@ export default function App() {
 
   /* 编辑区 ↔ 大纲 滚动联动（全局捕获 scroll，模式切换无需重绑） */
   useEffect(() => installOutlineSync(), []);
+
+  /* Tauri 窗口关闭握手：存在未保存改动时先提示保存，避免直接关闭丢稿 */
+  useEffect(() => {
+    if (!isTauri()) return;
+    let closing = false;
+    window.onbeforeunload = ((e?: BeforeUnloadEvent) => {
+      if (e) return;
+      if (closing) return;
+      closing = true;
+      void (async () => {
+        const ok = await useWorkspace.getState().ensureSavedBeforeExit();
+        if (ok) {
+          const { activePath, rootPath } = useWorkspace.getState();
+          await invoke("app.onCloseWin", {
+            filePath: activePath && !activePath.startsWith("help://") && !activePath.startsWith("untitled://") ? activePath : null,
+            mountFolder: rootPath || null,
+          }).catch(() => {});
+        } else {
+          closing = false;
+          await invoke("app.cancelQuit", {}).catch(() => {});
+        }
+      })();
+    }) as typeof window.onbeforeunload;
+    return () => {
+      window.onbeforeunload = null;
+    };
+  }, []);
 
   /* 文件内搜索同步（⌘/Ctrl+F） */
   useEffect(() => installFindSync(), []);

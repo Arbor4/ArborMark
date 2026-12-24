@@ -386,10 +386,14 @@ export function normalizeMarkdown(md: string, bullet: BulletMarker = "-"): strin
     let processed = line;
 
     // 1. 待办列表归一化（包括普通缩进、嵌套、引用块内 > 等）
-    // 将 * [ ] / + [ ] / - [X] 等统一规范为指定无序列表标记
+    // 将 * [ ] / + [ ] / - [X] 以及空待办项序列化占位 &#x20; 统一规范为指定无序列表标记
     processed = processed.replace(
-      /^(\s*(?:>\s*)*)[*+-]\s+\[([ xX])\](?=\s|$)/,
-      (_match, prefix, check) => `${prefix}${bullet} [${check.toLowerCase()}]`
+      /^(\s*(?:>\s*)*)[*+-]\s+\[([ xX])\](?:\s+&#x20;\s*|\s*$)/,
+      (_match, prefix, check) => `${prefix}${bullet} [${check.toLowerCase()}] `,
+    );
+    processed = processed.replace(
+      /^(\s*(?:>\s*)*)[*+-]\s+\[([ xX])\](?=\s)/,
+      (_match, prefix, check) => `${prefix}${bullet} [${check.toLowerCase()}]`,
     );
 
     // 2. 普通无序列表项归一化为指定标记（包括引用块内、缩进嵌套，排除上面已处理的任务列表）
@@ -488,6 +492,27 @@ function remarkCodeBlockMath() {
   };
 }
 
+function remarkEmptyTask() {
+  const EMPTY_TASK_RE = /^\[([ xX])\]\s*$/;
+  return (tree: any, file: any) => {
+    const src = typeof file === "string" ? file : String(file?.value ?? "");
+    visit(tree, "listItem", (node: any) => {
+      if (node.checked != null) return;
+      const first = node.children?.[0];
+      if (!first || first.type !== "paragraph") return;
+      if (!first.children || first.children.length !== 1) return;
+      const textNode = first.children[0];
+      if (!textNode || textNode.type !== "text") return;
+      const m = EMPTY_TASK_RE.exec(textNode.value ?? "");
+      if (!m) return;
+      const off = textNode.position?.start?.offset;
+      if (typeof off === "number" && src[off] !== "[") return;
+      node.checked = m[1].toLowerCase() === "x";
+      first.children = [];
+    });
+  };
+}
+
 /** 依据偏好构建语法插件集合（开关变更时由编辑器重挂载生效）。 */
 export function buildSyntaxPlugins(prefs: Record<string, boolean | string | number>): any[] {
   const enabled = (k: string, def = true) => {
@@ -501,6 +526,7 @@ export function buildSyntaxPlugins(prefs: Record<string, boolean | string | numb
   const codeBlockMath = enabled("enableCodeBlockMath");
   const plugins: any[] = [
     $remark("remarkInlineExt", () => () => remarkInlineExt({ highlight, superscript, subscript })),
+    $remark("remarkEmptyTask", () => remarkEmptyTask),
   ];
   if (codeBlockMath) plugins.push($remark("remarkCodeBlockMath", () => remarkCodeBlockMath));
   if (highlight) plugins.push(markSchema);

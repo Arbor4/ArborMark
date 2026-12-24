@@ -449,8 +449,8 @@ export function useFocusRefresh() {
   const refresh = useWorkspace((s) => s.refresh);
   useEffect(() => {
     const onFocus = () => {
-      // 拖拽移动或压制窗口内严禁并发刷新，避免覆盖正在展开/更新的树
-      if (shouldSuppressClick()) return;
+      // 拖拽移动或工作区加载/切换期间严禁并发刷新，避免旧目录结果覆盖新工作区树
+      if (shouldSuppressClick() || useWorkspace.getState().loading) return;
       void refresh();
     };
     window.addEventListener("focus", onFocus);

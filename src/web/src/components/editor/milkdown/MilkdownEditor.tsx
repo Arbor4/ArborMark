@@ -25,7 +25,7 @@ import { flowSequencePlugins } from "./milkdownFlowSequence";
 import { tocPlugin } from "./milkdownToc";
 import { emojiPlugin } from "./milkdownEmoji";
 import { buildSyntaxPlugins, syntaxStringifyHandlers, normalizeMarkdown, eastAsianWidth, type BulletMarker } from "./milkdownSyntax";
-import { blankLinesRemark, joinEmptyParagraph, docPreserveTrailing } from "./milkdownBlankLines";
+import { blankLinesRemark, joinEmptyParagraph, docPreserveTrailing, paragraphEmptyChildren } from "./milkdownBlankLines";
 import { htmlPlugins, detailsPlugins, emptyDocNormalize, htmlRemark } from "./milkdownHtml";
 import { mathViews } from "./milkdownMath";
 import { codeBlockNodeView, codeHighlightPlugin, codeBlockEscapePlugin, placeBlockCaret } from "./milkdownCodeBlock";
@@ -38,9 +38,11 @@ import { captureFromMilkdown, applyToMilkdown } from "../editorViewSync";
 import { attachImageHandlers } from "../imageInsert";
 import { tableNodeView } from "./milkdownTable";
 import { taskListNodeView } from "./milkdownTaskList";
+import { listBehaviorPlugin } from "./milkdownList";
 import { useWorkspace } from "@/stores/workspace";
 import { useUi, EDITOR_WIDTHS } from "@/stores/ui";
 import { t } from "@/bridge/i18n";
+import { diagLog } from "@/bridge/logger";
 import { setActiveEditor, registerEditorFlusher, onUserEdit, isProgrammaticFocusScrollAllowed } from "../activeEditor";
 import "@milkdown/theme-nord/style.css";
 import "katex/dist/katex.min.css";
@@ -148,6 +150,12 @@ const editorBehaviorPlugin = $prose((ctx) => {
         }
 
         // 成对符号补全
+        if (text === "]" && state.doc.textBetween(from, Math.min(from + 1, state.doc.content.size)) === "]") {
+          if (prefs.autoPair !== false) {
+            view.dispatch(state.tr.setSelection(TextSelection.create(state.doc, from + 1)));
+            return true;
+          }
+        }
         const closer = PAIRS[text];
         if (closer) {
           if (text === "`") {
@@ -156,6 +164,15 @@ const editorBehaviorPlugin = $prose((ctx) => {
             const lineBefore = $from.parent.textContent.slice(0, $from.parentOffset);
             if (/^`*$/.test(lineBefore)) return false;
           } else if (prefs.autoPair === false) {
+            return false;
+          } else if (
+            text === "[" &&
+            $from.parentOffset === 0 &&
+            parentName === "paragraph" &&
+            $from.depth >= 2 &&
+            $from.node($from.depth - 1).type.name === "list_item"
+          ) {
+            // 列表项行首输入 `[ ] ` / `[x] ` 创建任务列表时不自动补右括号
             return false;
           }
           const tr = state.tr.insertText(text + closer, from, to);
@@ -273,19 +290,27 @@ export function MilkdownEditor() {
     return s.prefs.autoNumberingForMath === true ? "all" : "none";
   });
 
-  // 空文档占位提示：仅单个空段落且可编辑时显示
-  const updateEmptyHint = () => {
+  // 空文档占位提示：仅单个空段落、非输入法组合态且可编辑时显示
+  const syncEmptyHintWithDoc = (doc: {
+    childCount: number;
+    firstChild: { type: { name: string }; content: { size: number } } | null;
+  }) => {
     const host = containerRef.current;
+    if (!host) return;
+    const first = doc.firstChild;
+    const pmEmpty =
+      doc.childCount === 1 && !!first && first.type.name === "paragraph" && first.content.size === 0;
+    const domHasText = Boolean(host.querySelector(".ProseMirror")?.textContent?.length);
+    const locked = useUi.getState().readonlyMode || (useWorkspace.getState().activePath ?? "").startsWith("help://");
+    host.dataset.empty = pmEmpty && !domHasText && !isComposingRef.current && !locked ? "true" : "false";
+    host.style.setProperty("--am-empty-hint", `"${t("editor.emptyHint")}"`);
+  };
+
+  const updateEmptyHint = () => {
     const ed = editorRef.current;
-    if (!host || !ed) return;
+    if (!containerRef.current || !ed) return;
     ed.action((c) => {
-      const doc = c.get(editorViewCtx).state.doc;
-      const first = doc.firstChild;
-      const empty =
-        doc.childCount === 1 && !!first && first.type.name === "paragraph" && first.content.size === 0;
-      const locked = useUi.getState().readonlyMode || (useWorkspace.getState().activePath ?? "").startsWith("help://");
-      host.dataset.empty = empty && !locked ? "true" : "false";
-      host.style.setProperty("--am-empty-hint", `"${t("editor.emptyHint")}"`);
+      syncEmptyHintWithDoc(c.get(editorViewCtx).state.doc);
     });
   };
 
@@ -384,6 +409,9 @@ export function MilkdownEditor() {
           state: {
             init: () => null,
             apply: (tr) => {
+              if (tr.docChanged) {
+                syncEmptyHintWithDoc(tr.doc);
+              }
               if (tr.docChanged && !loadingRef.current) {
                 userInteractedRef.current = true;
                 pendingDocSyncRef.current = true;
@@ -411,10 +439,13 @@ export function MilkdownEditor() {
     const skipPreserveBr = new Set<unknown>([remarkPreserveEmptyLinePlugin.options, remarkPreserveEmptyLinePlugin.plugin]);
 
     editor = editor
+      // 列表按键行为先于 commonmark，确保空列表项退出与任务项回车默认未勾选优先接管
+      .use(listBehaviorPlugin)
       // 去掉 preset 的 <br /> 空行占位插件，空段落以纯空行回写源码
       .use(commonmark.filter((p) => !skipPreserveBr.has(p)))
-      // 覆盖 preset doc 的末尾空段落裁剪，保证空行往返不丢
+      // 覆盖 preset doc 的末尾空段落裁剪，保证空行往返不丢；保证空段落 children 为 []
       .use(docPreserveTrailing)
+      .use(paragraphEmptyChildren)
       .use(gfm)
       .use(listener)
       .use(dirtySyncPlugin)
@@ -511,15 +542,29 @@ export function MilkdownEditor() {
     const el = containerRef.current;
     if (!el) return un;
 
+    const handleBeforeInput = (e: Event) => {
+      if (!loadingRef.current) userInteractedRef.current = true;
+      const ie = e as InputEvent;
+      if (ie.inputType?.startsWith("insert") && containerRef.current) {
+        containerRef.current.dataset.empty = "false";
+      }
+    };
     const handleInput = () => {
       if (!loadingRef.current) userInteractedRef.current = true;
+      updateEmptyHint();
     };
     const handleCompositionStart = () => {
       isComposingRef.current = true;
+      if (containerRef.current) containerRef.current.dataset.empty = "false";
+    };
+    const handleCompositionUpdate = () => {
+      isComposingRef.current = true;
+      if (containerRef.current) containerRef.current.dataset.empty = "false";
     };
     const handleCompositionEnd = () => {
       isComposingRef.current = false;
       if (!loadingRef.current) userInteractedRef.current = true;
+      requestAnimationFrame(updateEmptyHint);
       if (pendingDocSyncRef.current || pendingMarkdownRef.current !== null) {
         if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
         syncTimerRef.current = setTimeout(() => {
@@ -548,8 +593,9 @@ export function MilkdownEditor() {
     };
 
     el.addEventListener("input", handleInput, true);
-    el.addEventListener("beforeinput", handleInput, true);
+    el.addEventListener("beforeinput", handleBeforeInput, true);
     el.addEventListener("compositionstart", handleCompositionStart, true);
+    el.addEventListener("compositionupdate", handleCompositionUpdate, true);
     el.addEventListener("compositionend", handleCompositionEnd, true);
     el.addEventListener("blur", handleBlur, true);
     el.addEventListener("paste", handleInput, true);
@@ -560,8 +606,9 @@ export function MilkdownEditor() {
     return () => {
       un();
       el.removeEventListener("input", handleInput, true);
-      el.removeEventListener("beforeinput", handleInput, true);
+      el.removeEventListener("beforeinput", handleBeforeInput, true);
       el.removeEventListener("compositionstart", handleCompositionStart, true);
+      el.removeEventListener("compositionupdate", handleCompositionUpdate, true);
       el.removeEventListener("compositionend", handleCompositionEnd, true);
       el.removeEventListener("blur", handleBlur, true);
       el.removeEventListener("paste", handleInput, true);
@@ -581,8 +628,25 @@ export function MilkdownEditor() {
 
     if (!pathChanged && !reloadTriggered) return;
 
+    const prevPath = lastPath.current;
     lastPath.current = activePath;
     lastReloadToken.current = reloadToken;
+
+    // 从未命名的空白/草稿文档首次保存到磁盘路径时，若内容与当前编辑器一致则仅更新路径，不重建文档以免丢失光标位置
+    const isFirstSaveTransition =
+      !reloadTriggered &&
+      pathChanged &&
+      (prevPath === null || prevPath.startsWith("untitled://")) &&
+      Boolean(activePath && !activePath.startsWith("untitled://") && !activePath.startsWith("help://"));
+    if (isFirstSaveTransition) {
+      let currentMd = "";
+      editor.action((ctx) => {
+        currentMd = normalizeMarkdown(ctx.get(serializerCtx)(ctx.get(editorViewCtx).state.doc), currentBullet());
+      });
+      if (currentMd === normalizeMarkdown(content || "", currentBullet())) {
+        return;
+      }
+    }
 
     // 1. 丢弃任何未入库的微防抖挂起更新，防止冲掉新从磁盘加载的内容
     if (syncTimerRef.current) {
@@ -706,7 +770,7 @@ export function MilkdownEditor() {
     };
 
     const onPointerDown = (e: PointerEvent) => {
-      if (host.contains(e.target as Node)) {
+      if (scroller.contains(e.target as Node)) {
         lastHostPointerAt = performance.now();
       }
       cancelPendingRestore();
@@ -817,12 +881,14 @@ export function MilkdownEditor() {
     const onBlank = (e: MouseEvent) => {
       if (e.button !== 0 || e.ctrlKey) return;
       const t = e.target as HTMLElement;
-      if (t.closest("button, input, textarea, a, summary, .am-table-toolbar")) return;
+      if (t.closest("button, input, textarea, a, summary, .am-table-toolbar, .am-task-box")) return;
       const ed = editorRef.current;
       if (!ed) return;
       let handled = false;
       ed.action((ctx) => {
-        handled = placeBlockCaret(ctx.get(editorViewCtx), e.clientX, e.clientY);
+        const view = ctx.get(editorViewCtx);
+        diagLog("info", "milkdown.onBlank", `y=${Math.round(e.clientY)} childCount=${view.state.doc.childCount}`);
+        handled = placeBlockCaret(view, e.clientX, e.clientY);
       });
       if (handled) {
         e.preventDefault();

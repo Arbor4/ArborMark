@@ -37,9 +37,9 @@ pub async fn ipc_invoke(
 
     match channel.as_str() {
         // ---- dialog ----
-        "dialog.showOpenDialog" => dialog::show_open(&app, &payload),
-        "dialog.showSaveDialog" => dialog::show_save(&app, &payload),
-        "dialog.showMessageBox" => dialog::show_message(&app, &payload),
+        "dialog.showOpenDialog" => dialog::show_open(app.clone(), payload).await,
+        "dialog.showSaveDialog" => dialog::show_save(app.clone(), payload).await,
+        "dialog.showMessageBox" => dialog::show_message(app.clone(), payload).await,
 
         // ---- shell ----
         "shell.openExternal" => shell::open_external(&payload),
@@ -232,7 +232,7 @@ pub async fn ipc_invoke(
         "images.savePNG" => images::save_png(&payload),
         "images.readDataUrl" => images::read_data_url(&payload),
         "images.selectImageSavePath" => images::select_image_save_path(&app, &payload),
-        "images.insertLocalImage" => images::insert_local_image(&app),
+        "images.insertLocalImage" => images::insert_local_image(app.clone(), payload).await,
         "images.prepImageMove" => images::prep_image_move(&payload),
         "images.getScale" => images::get_scale(),
         "images.iPicValidateBeforeUpload" => images::i_pic_validate_before_upload(),
@@ -390,7 +390,7 @@ pub async fn ipc_invoke(
         "controller.calcMountFolder" => document::calc_mount_folder(&window, &state),
         "controller.shouldLoadFolder" => document::should_load_folder(&window, &state),
         "controller.runCommand" => document::run_command(&payload),
-        "controller.showErrorDialog" => document::show_error_dialog(&app, &payload),
+        "controller.showErrorDialog" => document::show_error_dialog(&app, &payload).await,
         "controller.startDrag" => document::start_drag(&payload),
         "controller.bindFolderMonitor" => document::bind_folder_monitor(&app, &state, &window),
         "controller.screenshotHTML" => export::screenshot_html(&app, &state, &payload).await,
