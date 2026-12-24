@@ -41,7 +41,7 @@ import { taskListNodeView } from "./milkdownTaskList";
 import { useWorkspace } from "@/stores/workspace";
 import { useUi, EDITOR_WIDTHS } from "@/stores/ui";
 import { t } from "@/bridge/i18n";
-import { setActiveEditor, onUserEdit, isProgrammaticFocusScrollAllowed } from "../activeEditor";
+import { setActiveEditor, registerEditorFlusher, onUserEdit, isProgrammaticFocusScrollAllowed } from "../activeEditor";
 import "@milkdown/theme-nord/style.css";
 import "katex/dist/katex.min.css";
 
@@ -223,6 +223,7 @@ export function MilkdownEditor() {
   const lastReloadToken = useRef(reloadToken);
   const syncTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const pendingMarkdownRef = useRef<string | null>(null);
+  const pendingDocSyncRef = useRef(false);
   const isComposingRef = useRef(false);
   const suppressTypewriterUntilRef = useRef(0);
 
@@ -236,9 +237,18 @@ export function MilkdownEditor() {
       clearTimeout(syncTimerRef.current);
       syncTimerRef.current = null;
     }
-    if (pendingMarkdownRef.current !== null) {
-      const raw = pendingMarkdownRef.current;
-      pendingMarkdownRef.current = null;
+    const ed = editorRef.current;
+    if (!ed || !readyRef.current || loadingRef.current) return;
+    if (!pendingDocSyncRef.current && pendingMarkdownRef.current === null) return;
+    pendingDocSyncRef.current = false;
+    let raw = pendingMarkdownRef.current;
+    pendingMarkdownRef.current = null;
+    if (raw === null) {
+      ed.action((ctx) => {
+        raw = ctx.get(serializerCtx)(ctx.get(editorViewCtx).state.doc);
+      });
+    }
+    if (raw !== null) {
       const normalized = normalizeMarkdown(raw, currentBullet());
       useWorkspace.getState().setContent(normalized);
       updateEmptyHint();
@@ -359,35 +369,39 @@ export function MilkdownEditor() {
           handlers: { ...(opts.handlers ?? {}), ...syntaxStringifyHandlers },
         });
         ctx.get(listenerCtx).markdownUpdated((_ctx, markdown) => {
-          // 加载期或用户尚未产生实际编辑交互时：规范化序列化仅回写为基线（绝不标 dirty，绝不触发自动保存）；
-          // 仅在就绪且用户发生了真实输入或编辑交互后，才进入 setContent 标记 dirty。
-          if (loadingRef.current || !userInteractedRef.current) {
-            const normalized = normalizeMarkdown(markdown, bullet);
-            useWorkspace.getState().setBaseline(normalized);
-            updateEmptyHint();
-            return;
-          }
-
-          // 核心性能优化：用户打字阶段实施 180ms 微防抖，解绑击键同步全量序列化/正则与下游全局订阅重算
+          // 保留仅作兜底；主变更通道已由下方 dirtySyncPlugin 同步捕获
+          if (loadingRef.current || !pendingDocSyncRef.current) return;
           pendingMarkdownRef.current = markdown;
-          if (isComposingRef.current) {
-            // IME 输入法选字拼音未上屏期间暂缓提交，待 compositionend 结算
-            return;
-          }
-          if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
-          syncTimerRef.current = setTimeout(() => {
-            syncTimerRef.current = null;
-            if (pendingMarkdownRef.current !== null) {
-              const raw = pendingMarkdownRef.current;
-              pendingMarkdownRef.current = null;
-              const normalized = normalizeMarkdown(raw, bullet);
-              useWorkspace.getState().setContent(normalized);
-              updateEmptyHint();
-            }
-          }, 180);
         });
       })
       .config(nord);
+
+    // 同步文档变更感知：绕过 listener 插件内置的 200ms 防抖盲区，
+    // 任意 ProseMirror 文档变更立即标记 dirty 并调度 180ms 序列化，保存/切文件时可瞬时冲刷最新 doc。
+    const dirtySyncPlugin = $prose(
+      () =>
+        new Plugin({
+          state: {
+            init: () => null,
+            apply: (tr) => {
+              if (tr.docChanged && !loadingRef.current) {
+                userInteractedRef.current = true;
+                pendingDocSyncRef.current = true;
+                pendingMarkdownRef.current = null;
+                useWorkspace.getState().markDirty();
+                if (!isComposingRef.current) {
+                  if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
+                  syncTimerRef.current = setTimeout(() => {
+                    syncTimerRef.current = null;
+                    flushPendingSync();
+                  }, 180);
+                }
+              }
+              return null;
+            },
+          },
+        }),
+    );
 
     // details 合并插件须在 commonmark 之前注册，避免块级 HTML 被流水线转为段落
     // htmlRemark  likewise 先注册：块级 HTML 保持 html_block 原子（居中/间距由块级 CSS 控制）
@@ -403,6 +417,7 @@ export function MilkdownEditor() {
       .use(docPreserveTrailing)
       .use(gfm)
       .use(listener)
+      .use(dirtySyncPlugin)
       .use(history)
       .use(clipboard)
       .use(pasteCaretPlugin)
@@ -439,6 +454,7 @@ export function MilkdownEditor() {
         readyRef.current = true;
         lastPath.current = useWorkspace.getState().activePath;
         setActiveEditor({ kind: "milkdown", editor: ed });
+        registerEditorFlusher(flushPendingSync);
         // 视图切换：恢复源码态光标对应的块/行位置
         applyToMilkdown(ed, useWorkspace.getState().content);
         refreshFind();
@@ -459,17 +475,15 @@ export function MilkdownEditor() {
             view.dispatch(view.state.tr.replaceWith(0, doc.content.size, view.state.schema.nodes.paragraph.create()));
           }
         });
-        // 初始加载窗口：规范化序列化回写为基线，窗口结束后用户编辑才标 dirty。
-        // 显式回写一次：listener 仅在 doc 变更事务触发，纯加载可能不触发，
-        // 旧版 <br /> 占位等需立即规范化为纯空行基线。
-        ed.action((ctx) => {
-          const md = ctx.get(serializerCtx)(ctx.get(editorViewCtx).state.doc);
-          useWorkspace.getState().setBaseline(normalizeMarkdown(md, currentBullet()));
-        });
+        // 仅当工作区当前非脏状态时建立规范化基线；若从源码态切回等已存在未保存修改，保留 dirty=true
+        if (!useWorkspace.getState().dirty) {
+          ed.action((ctx) => {
+            const md = ctx.get(serializerCtx)(ctx.get(editorViewCtx).state.doc);
+            useWorkspace.getState().setBaseline(normalizeMarkdown(md, currentBullet()));
+          });
+        }
         updateEmptyHint();
-        setTimeout(() => {
-          loadingRef.current = false;
-        }, 300);
+        loadingRef.current = false;
       })
       .catch((err) => {
         console.error("[milkdown] 创建失败", err);
@@ -477,6 +491,7 @@ export function MilkdownEditor() {
 
     return () => {
       flushPendingSync();
+      registerEditorFlusher(null);
       destroyed = true;
       readyRef.current = false;
       captureFromMilkdown(editorRef.current);
@@ -505,7 +520,7 @@ export function MilkdownEditor() {
     const handleCompositionEnd = () => {
       isComposingRef.current = false;
       if (!loadingRef.current) userInteractedRef.current = true;
-      if (pendingMarkdownRef.current !== null) {
+      if (pendingDocSyncRef.current || pendingMarkdownRef.current !== null) {
         if (syncTimerRef.current) clearTimeout(syncTimerRef.current);
         syncTimerRef.current = setTimeout(() => {
           syncTimerRef.current = null;
@@ -575,6 +590,7 @@ export function MilkdownEditor() {
       syncTimerRef.current = null;
     }
     pendingMarkdownRef.current = null;
+    pendingDocSyncRef.current = false;
 
     // 2. 外部重载时尽量保持滚动位置；切换文件时重置回顶部
     const scroller = containerRef.current?.parentElement;
@@ -584,24 +600,23 @@ export function MilkdownEditor() {
     loadingRef.current = true;
     userInteractedRef.current = false;
 
-    // 4. 全量替换 ProseMirror 文档为目标内容
-    editor.action(replaceAll(content || ""));
-    editor.action((ctx) => {
-      const md = ctx.get(serializerCtx)(ctx.get(editorViewCtx).state.doc);
-      useWorkspace.getState().setBaseline(normalizeMarkdown(md, currentBullet()));
-    });
-    updateEmptyHint();
+    // 4. 全量替换 ProseMirror 文档为目标内容（同步完成即解除 loading，不留 300ms 盲区）
+    try {
+      editor.action(replaceAll(content || ""));
+      editor.action((ctx) => {
+        const md = ctx.get(serializerCtx)(ctx.get(editorViewCtx).state.doc);
+        useWorkspace.getState().setBaseline(normalizeMarkdown(md, currentBullet()));
+      });
+      updateEmptyHint();
+    } finally {
+      loadingRef.current = false;
+    }
 
     if (reloadTriggered && !pathChanged && scroller && prevScrollTop != null && prevScrollTop > 0) {
       requestAnimationFrame(() => {
         if (scroller) scroller.scrollTop = prevScrollTop;
       });
     }
-
-    const timer = setTimeout(() => {
-      loadingRef.current = false;
-    }, 300);
-    return () => clearTimeout(timer);
   }, [activePath, content, reloadToken]);
 
   /* 只读模式（含内置帮助文档） */

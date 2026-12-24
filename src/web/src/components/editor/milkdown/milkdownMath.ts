@@ -202,6 +202,10 @@ export const mathInlineView = $view(mathInlineSchema.node, () => (initialNode, v
     live.schedule(input.value);
   });
   input.addEventListener("keydown", (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+      commit();
+      return;
+    }
     if (e.key === "Escape" || e.key === "Enter") { exitEdit(); view.focus(); }
     e.stopPropagation();
   });
@@ -332,6 +336,10 @@ export const mathBlockView = $view(mathBlockSchema.node, () => (initialNode, vie
     live.schedule(editor.value);
   });
   editor.addEventListener("keydown", (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+      commit();
+      return;
+    }
     if (e.key === "Escape") { exitEdit(); view.focus(); }
     e.stopPropagation();
   });

@@ -44,6 +44,20 @@ export function getCm6(): EditorView | null {
   return active?.kind === "cm6" ? active.view : null;
 }
 
+let activeFlusher: (() => void) | null = null;
+
+export function registerEditorFlusher(fn: (() => void) | null) {
+  activeFlusher = fn;
+}
+
+export function flushActiveEditor() {
+  try {
+    activeFlusher?.();
+  } catch {
+    // 容错
+  }
+}
+
 let programmaticScrollUntil = 0;
 
 /** 标记即将执行程序化聚焦与滚动（搜索跳转、视图切换、大纲跳转），放行后续聚焦滚动。 */

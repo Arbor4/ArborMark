@@ -593,18 +593,25 @@ export function Switch({
   checked,
   onChange,
   label,
+  disabled,
 }: {
   checked: boolean;
   onChange: (v: boolean) => void;
   label?: string;
+  disabled?: boolean;
 }) {
   return (
     <button
       role="switch"
       aria-checked={checked}
       aria-label={label}
-      onClick={() => onChange(!checked)}
+      disabled={disabled}
+      onClick={() => {
+        if (!disabled) onChange(!checked);
+      }}
       className={`relative h-[20px] w-[36px] shrink-0 rounded-full transition-colors duration-200 ${
+        disabled ? "cursor-not-allowed opacity-45" : ""
+      } ${
         checked ? "bg-accent" : "bg-line-strong"
       }`}
     >

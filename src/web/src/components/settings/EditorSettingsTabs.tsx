@@ -132,10 +132,17 @@ export function FileSettings() {
             />
           }
         />
-        <PrefSwitch
-          k="autoSaveOnSwitch"
+        <Row
           label={t("切换文件时自动保存")}
           hint={t("关闭后切换未保存文档将弹出确认提示")}
+          control={
+            <Switch
+              checked={autoSave && prefs.autoSaveOnSwitch !== false}
+              disabled={!autoSave}
+              label={t("切换文件时自动保存")}
+              onChange={(v) => setPref("autoSaveOnSwitch", v)}
+            />
+          }
         />
         <Row
           label={t("保存时插入末尾换行符")}

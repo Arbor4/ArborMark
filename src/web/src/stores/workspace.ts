@@ -3,6 +3,7 @@ import { fs, pathUtil, type FsEntry } from "@/bridge/fs";
 import { t } from "@/bridge/i18n";
 import { invoke, isTauri } from "@/bridge/ipc";
 const MOCK_WORKSPACE_ROOT = "/Users/arbor/Notes";
+import { flushActiveEditor } from "@/components/editor/activeEditor";
 import { getPreviewKind } from "@/components/editor/codemirror/codeLanguage";
 import { useUi } from "./ui";
 
@@ -42,7 +43,7 @@ interface WorkspaceState {
   error: string | null;
   recentFolders: { path: string; name: string; pinned: boolean }[];
 
-  openFolder: (path: string) => Promise<void>;
+  openFolder: (path: string, opts?: { skipDirtyCheck?: boolean }) => Promise<void>;
   openDefault: () => Promise<void>;
   refresh: (expandedOverride?: Set<string>, extraState?: Partial<WorkspaceState>) => Promise<void>;
   toggleExpand: (path: string) => Promise<void>;
@@ -53,12 +54,13 @@ interface WorkspaceState {
   clearSelection: () => void;
   openFile: (path: string) => Promise<void>;
   openPath: (path: string) => Promise<void>;
-  openHelp: (name: string, content: string) => void;
+  openHelp: (name: string, content: string) => Promise<void>;
   setContent: (text: string) => void;
+  markDirty: () => void;
   setBaseline: (text: string) => void;
   reloadDocument: (text?: string, stat?: { mtime?: number; size?: number }) => Promise<boolean>;
   reloadFromDisk: () => Promise<boolean>;
-  save: () => Promise<boolean>;
+  save: (opts?: { force?: boolean }) => Promise<boolean>;
   createFile: (parentDir: string, name?: string) => Promise<string | null>;
   createFolder: (parentDir: string, name?: string) => Promise<string | null>;
   rename: (path: string, newName: string) => Promise<boolean>;
@@ -220,9 +222,34 @@ async function confirmLargeFileIfNeeded(path: string, byteSize?: number): Promis
 
 let autoSaveTimer: ReturnType<typeof setTimeout> | null = null;
 let savePromise: Promise<boolean> | null = null;
-let saveQueued = false;
 let externalCheckPromise: Promise<void> | null = null;
 let lastExternalCheckAt = 0;
+
+/**
+ * 切换文件、目录或帮助文档前，同步冲刷活动编辑器的未防抖修改并处理未保存状态。
+ * 返回 true 表示可继续切换；返回 false 表示保存失败或用户取消。
+ */
+async function ensureSavedBeforeSwitch(): Promise<boolean> {
+  flushActiveEditor();
+  if (autoSaveTimer) {
+    clearTimeout(autoSaveTimer);
+    autoSaveTimer = null;
+  }
+  const { dirty, activePath, save } = useWorkspace.getState();
+  if (!dirty || !activePath || activePath.startsWith("help://")) return true;
+  const autoSaveOnSwitch = useUiAutoSave() && useUi.getState().prefs.autoSaveOnSwitch !== false;
+  if (autoSaveOnSwitch) {
+    return await save({ force: true });
+  }
+  const shouldSave = await useUi.getState().confirm({
+    title: t("未保存的更改"),
+    message: t("当前文档有未保存的更改，切换前是否保存？"),
+    confirmText: t("保存并切换"),
+    cancelText: t("放弃更改"),
+  });
+  if (!shouldSave) return true;
+  return await save({ force: true });
+}
 
 export const useWorkspace = create<WorkspaceState>((set, get) => ({
   rootPath: "",
@@ -243,7 +270,8 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
   error: null,
   recentFolders: [],
 
-  openFolder: async (path) => {
+  openFolder: async (path, opts) => {
+    if (!opts?.skipDirtyCheck && !(await ensureSavedBeforeSwitch())) return;
     dirCache.clear();
     set({ loading: true, error: null });
     try {
@@ -479,7 +507,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
   clearSelection: () => set({ selected: new Set(), anchorPath: null }),
 
   openFile: async (path) => {
-    const { dirty, activePath } = get();
+    const { activePath } = get();
     if (path === activePath) {
       // 搜索/快速打开跳转到当前文件时，文件树选中项也要跟随
       get().selectOnly(path);
@@ -488,24 +516,11 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
     const isPreview = Boolean(getPreviewKind(pathUtil.name(path)));
     const preStat = isPreview ? null : await fs.stat(path).catch(() => null);
     if (!isPreview && !(await confirmLargeFileIfNeeded(path, preStat?.size))) return;
-    if (dirty && activePath && !activePath.startsWith("help://")) {
-      const autoSaveOnSwitch = useUi.getState().prefs.autoSaveOnSwitch !== false;
-      if (autoSaveOnSwitch) {
-        await get().save();
-      } else {
-        const shouldSave = await useUi.getState().confirm({
-          title: t("未保存的更改"),
-          message: t("当前文档有未保存的更改，切换前是否保存？"),
-          confirmText: t("保存并切换"),
-          cancelText: t("放弃更改"),
-        });
-        if (shouldSave) await get().save();
-      }
-    }
+    if (!(await ensureSavedBeforeSwitch())) return;
     // 启动恢复/菜单直开文件时可能还没有工作区：挂载父目录，文件树才有上下文。
     if (!get().rootPath) {
       const dir = pathUtil.parent(path);
-      if (dir && dir !== path) await get().openFolder(dir).catch(() => {});
+      if (dir && dir !== path) await get().openFolder(dir, { skipDirtyCheck: true }).catch(() => {});
     }
     try {
       // 图片/PDF/音视频/不支持的二进制：不读文本（避免乱码与大文件内存浪费），
@@ -566,8 +581,12 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
   }),
 
   // 内置帮助文档：只读虚拟文档（help:// 前缀），不落盘、不进入文件树。
-  openHelp: (name, content) => {
-    if (autoSaveTimer) clearTimeout(autoSaveTimer);
+  openHelp: async (name, content) => {
+    if (!(await ensureSavedBeforeSwitch())) return;
+    if (autoSaveTimer) {
+      clearTimeout(autoSaveTimer);
+      autoSaveTimer = null;
+    }
     set({
       activePath: `help://${name}`,
       content,
@@ -602,6 +621,13 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
         get().save();
       }, 800);
     }
+  },
+
+  // 编辑器内部事务变更时立即标记未保存，避免防抖窗口期内切走或手动保存误判为未修改。
+  markDirty: () => {
+    const { activePath, dirty } = get();
+    if (!activePath || activePath.startsWith("help://") || dirty) return;
+    set({ dirty: true });
   },
 
   // 建立加载基线：编辑器规范化序列化后回写，不标记 dirty、不触发自动保存。
@@ -657,15 +683,20 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
     return reloadedDoc;
   },
 
-  save: async () => {
-    if (savePromise) {
-      saveQueued = true;
-      return savePromise;
+  save: async (opts) => {
+    flushActiveEditor();
+    if (autoSaveTimer) {
+      clearTimeout(autoSaveTimer);
+      autoSaveTimer = null;
+    }
+    while (savePromise) {
+      await savePromise;
     }
     const executeSave = async (): Promise<boolean> => {
       try {
+        flushActiveEditor();
         const { activePath, content, dirty } = get();
-        if (!activePath || activePath.startsWith("help://")) return true;
+        if (!activePath || activePath.startsWith("help://")) return false;
         let targetPath = activePath;
         if (targetPath.startsWith("untitled://")) {
           if (!isTauri()) return true;
@@ -678,7 +709,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
           if (!res || res.canceled || !res.filePath) return false;
           targetPath = res.filePath;
           set({ activePath: targetPath });
-        } else if (!dirty) {
+        } else if (!dirty && !opts?.force) {
           return true;
         }
         // 保存时插入末尾换行符（偏好设置）
@@ -687,7 +718,10 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
         if (eol === "crlf") {
           out = out.replace(/\r?\n/g, "\r\n");
         }
-        await fs.writeFile(targetPath, out);
+        const wrote: unknown = await fs.writeFile(targetPath, out);
+        if (wrote === false) {
+          throw new Error("writeFile returned false");
+        }
         const st = await fs.stat(targetPath).catch(() => null);
         const diskMtime = st?.mtime ?? get().diskMtime;
         const diskSize = st?.size ?? out.length;
@@ -719,10 +753,6 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
         return false;
       } finally {
         savePromise = null;
-        if (saveQueued) {
-          saveQueued = false;
-          void get().save();
-        }
       }
     };
     savePromise = executeSave();
@@ -994,5 +1024,5 @@ export function setRestoreSession(enabled: boolean) {
   restoreSessionEnabled = enabled;
 }
 function useUiAutoSave(): boolean {
-  return autoSaveEnabled;
+  return autoSaveEnabled && useUi.getState().autoSave !== false;
 }

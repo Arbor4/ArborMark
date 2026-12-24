@@ -315,6 +315,10 @@ function makeHtmlNodeView(inline: boolean) {
     editor.addEventListener("input", () => { commit(); autoSize(); });
     editor.addEventListener("keydown", (ev) => {
       const e = ev as KeyboardEvent;
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+        commit();
+        return;
+      }
       if (e.key === "Escape") { exitEdit(); view.focus(); }
       if (inline && e.key === "Enter") { exitEdit(); view.focus(); }
       e.stopPropagation();

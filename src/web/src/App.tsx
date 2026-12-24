@@ -175,7 +175,7 @@ export default function App() {
         });
       } else if (hit("file.save")) {
         e.preventDefault();
-        ws.save().then((ok) => ok && ui.toast("已保存", "success"));
+        ws.save({ force: true }).then((ok) => ok && ui.toast("已保存", "success"));
       } else if (e.key === "Escape") {
         if (useFind.getState().open) useFind.getState().close();
         else if (ui.globalSearchOpen) ui.setGlobalSearch(false);
@@ -238,7 +238,7 @@ export default function App() {
           if (ws.rootPath) ws.createFile(ws.rootPath);
           break;
         case "save":
-          ws.save();
+          ws.save({ force: true }).then((ok) => ok && ui.toast("已保存", "success"));
           break;
         case "quickOpen":
           ui.setQuickOpen(true);

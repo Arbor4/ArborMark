@@ -247,7 +247,7 @@ export function CodeEditor() {
             keydown: (e) => {
               if ((e.metaKey || e.ctrlKey) && e.key === "s") {
                 e.preventDefault();
-                useWorkspace.getState().save().then((ok) => ok && useUi.getState().toast("已保存", "success"));
+                useWorkspace.getState().save({ force: true }).then((ok) => ok && useUi.getState().toast("已保存", "success"));
                 return true;
               }
               return false;

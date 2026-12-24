@@ -403,7 +403,7 @@ export function installMenuBridge() {
     },
     quickOpen: () => ui().setQuickOpen(true),
     globalSearch: () => ui().setGlobalSearch(true),
-    save: () => ws().save().then((ok) => ok && ui().toast("已保存", "success")),
+    save: () => ws().save({ force: true }).then((ok) => ok && ui().toast("已保存", "success")),
     saveAs: async () => {
       const name = window.prompt("另存为（文件名）", `${activeName()}.md`);
       if (!name) return;
@@ -417,7 +417,7 @@ export function installMenuBridge() {
         run: () => fs.showInFolder(path),
       });
     },
-    saveAll: () => ws().save().then(() => ui().toast("已保存全部", "success")),
+    saveAll: () => ws().save({ force: true }).then((ok) => ok && ui().toast("已保存全部", "success")),
     moveTo: async () => {
       const dest = window.prompt("移动到文件夹路径");
       if (!dest || !ws().activePath) return;

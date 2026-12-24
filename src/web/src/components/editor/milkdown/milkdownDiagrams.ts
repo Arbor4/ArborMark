@@ -264,6 +264,10 @@ export function createDiagramNodeView(schema: { node: any }, toMermaid: (code: s
   doneBtn.addEventListener("click", (e) => { e.preventDefault(); e.stopPropagation(); exitEdit(); view.focus(); });
   editor.addEventListener("input", () => { commit(); autoSize(); scheduleLiveRender(); });
   editor.addEventListener("keydown", (e) => {
+    if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === "s") {
+      commit();
+      return;
+    }
     if (e.key === "Escape") { exitEdit(); view.focus(); }
     e.stopPropagation();
   });

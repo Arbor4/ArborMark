@@ -79,7 +79,7 @@ export function EditorHost({ wysiwyg = true }: { wysiwyg?: boolean }) {
           useWorkspace.getState().setContent(text);
         },
         onSave: () => {
-          useWorkspace.getState().save().then((ok) => {
+          useWorkspace.getState().save({ force: true }).then((ok) => {
             if (ok) useUi.getState().toast("已保存", "success");
           });
         },
