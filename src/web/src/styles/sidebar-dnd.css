@@ -1,0 +1,49 @@
+/* ── 拖拽幽灵与落点 ─────────────────────────────────────────────────────── */
+
+.am-drag-ghost {
+  position: fixed;
+  z-index: 9999;
+  pointer-events: none;
+  padding: 4px 12px;
+  border-radius: var(--am-radius);
+  background: var(--am-bg-elevated);
+  border: 1px solid var(--am-border-strong);
+  box-shadow: var(--am-shadow-menu);
+  font-size: 12.5px;
+  color: var(--am-text);
+  max-width: 260px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.am-drop-target {
+  background: var(--am-accent-soft) !important;
+  box-shadow: inset 0 0 0 1.5px var(--am-accent), 0 0 0 3px color-mix(in srgb, var(--am-accent) 12%, transparent);
+  border-radius: 6px;
+  transition: box-shadow 0.12s ease, background-color 0.12s ease;
+}
+.am-drop-target > svg { color: var(--am-accent); }
+/* 落到根目录（文件树空白区 / 列表视图）时高亮整个内容区 */
+.am-drop-root {
+  box-shadow: inset 0 0 0 1.5px var(--am-accent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--am-accent) 6%, transparent);
+}
+
+
+/* ── 侧边栏文件树：全域禁止文本选区（防止三指拖拽或划过时选中文本），重命名输入框例外 ── */
+aside[data-sidebar],
+aside[data-sidebar] [role="tree"],
+aside[data-sidebar] [role="treeitem"],
+aside[data-sidebar] [role="list"],
+aside[data-sidebar] [role="listitem"] {
+  user-select: none !important;
+  -webkit-user-select: none !important;
+}
+
+aside[data-sidebar] input,
+aside[data-sidebar] textarea,
+aside[data-sidebar] [contenteditable="true"] {
+  user-select: text !important;
+  -webkit-user-select: text !important;
+}

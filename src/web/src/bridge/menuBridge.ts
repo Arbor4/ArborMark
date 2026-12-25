@@ -11,7 +11,9 @@ import { useWorkspace, setAutoSave as wsSetAutoSave, setFinalNewline as wsSetFin
 import { useUi } from "@/stores/ui";
 import { useSearch } from "@/stores/search";
 import { useFind } from "@/stores/find";
+import { useLightbox } from "@/stores/lightbox";
 import { replaceCurrent, replaceAll as findReplaceAll } from "@/components/editor/findSync";
+import { resolveImageSrcAsync } from "@/components/editor/imageSrc";
 import { helpDocFor, HELP_DOCS } from "@/bridge/helpDocs";
 import { fs } from "@/bridge/fs";
 import { invoke, isTauri } from "@/bridge/ipc";
@@ -318,7 +320,26 @@ export function installMenuBridge() {
     },
     uploadAllLocalImages: () => ui().toast("未配置图床", "info"),
     uploadLocalImage: () => ui().toast("未配置图床", "info"),
-    zoomImage: () => {},
+    zoomImage: () => {
+      const sel = window.getSelection();
+      const anchorEl =
+        sel?.anchorNode instanceof HTMLElement
+          ? sel.anchorNode
+          : sel?.anchorNode?.parentElement ?? null;
+      const wrap =
+        anchorEl?.closest(".am-image-wrap") ??
+        document.querySelector(".ProseMirror-selectednode.am-image-wrap") ??
+        document.querySelector(".am-milkdown-host .am-image-wrap");
+      const src = (wrap as HTMLElement | null)?.dataset?.imageSrc ?? "";
+      const alt = (wrap as HTMLElement | null)?.dataset?.imageAlt ?? "";
+      if (!src) {
+        ui().toast("请先选中图片", "info");
+        return;
+      }
+      void resolveImageSrcAsync(src).then((url) => {
+        useLightbox.getState().openImage(url || src, alt, src);
+      });
+    },
   };
 
   const searchPanel = {
@@ -387,7 +408,12 @@ export function installMenuBridge() {
     },
     reloadWithEncoding: (enc: string) => ui().toast(`以 ${enc} 重新加载（当前统一 UTF-8）`, "info"),
     reopenWithEncoding: (enc: string) => ui().toast(`以 ${enc} 重新打开`, "info"),
-    updateEncodingMenuState: () => {},
+    updateEncodingMenuState: (encoding = "UTF-8") => {
+      const active = String(encoding || "UTF-8").toUpperCase();
+      window.JSBridge?.menu?.update({
+        "File→Open with Encoding→UTF-8": { state: active === "UTF-8" },
+      });
+    },
     reopenClosedFile: () => void ws().reopenClosedTab(),
     revealInSidebar: () => {
       ui().setPanel("files");

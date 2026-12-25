@@ -1,5 +1,5 @@
 import { create } from "zustand";
-import { fs, pathUtil, type FsEntry } from "@/bridge/fs";
+import { fs, pathUtil } from "@/bridge/fs";
 import { t } from "@/bridge/i18n";
 import { invoke, isTauri } from "@/bridge/ipc";
 import { diagLog } from "@/bridge/logger";
@@ -18,24 +18,37 @@ import {
   updateNavScrollTop,
   type NavEntry,
 } from "./workspace/navigation";
+import {
+  HEAVY_DIRS,
+  findNode,
+  flattenVisible,
+  getCachedDir,
+  invalidateDirCache,
+  loadDir,
+  prefetchDir,
+  removeNode,
+  updateNode,
+  type MoveResult,
+  type TreeNode,
+} from "./workspace/treeHelpers";
+import {
+  commitSaveToPath as runCommitSaveToPath,
+  confirmLargeFileIfNeeded,
+  ensureSavedBeforeSwitch as runEnsureSavedBeforeSwitch,
+  getBypassedLargePath,
+  isRestoreSessionEnabled,
+  setAutoSave,
+  setBypassedLargePath,
+  setFinalNewline,
+  setRestoreSession,
+  useUiAutoSave,
+  withSaveLock,
+} from "./workspace/savePipeline";
+
+export { flattenVisible, prefetchDir, setAutoSave, setFinalNewline, setRestoreSession };
+export type { MoveResult, TreeNode };
 
 const helpContentCache = new Map<string, string>();
-
-export interface TreeNode {
-  path: string;
-  name: string;
-  isDir: boolean;
-  size: number;
-  mtime: number;
-  children: TreeNode[] | null; // null = 未加载
-  loading?: boolean; // 占位行：冷目录枚举中
-}
-
-export interface MoveResult {
-  moved: number;
-  errors: string[];
-  renamed: string[];
-}
 
 interface WorkspaceState {
   rootPath: string;
@@ -102,23 +115,6 @@ interface WorkspaceState {
   checkExternalChange: () => Promise<void>;
 }
 
-function toNode(entry: FsEntry): TreeNode {
-  return {
-    path: entry.path,
-    name: entry.name,
-    isDir: entry.isDir,
-    size: entry.size,
-    mtime: entry.mtime,
-    children: entry.isDir ? null : [],
-  };
-}
-
-function sortNodes(nodes: TreeNode[]): TreeNode[] {
-  return [...nodes].sort((a, b) =>
-    a.isDir === b.isDir ? a.name.localeCompare(b.name, "zh") : a.isDir ? -1 : 1,
-  );
-}
-
 // 启动恢复与系统打开事件（访达双击）会并发触发「挂载+打开」；openFolder 完成时
 // 会清空编辑器，不串行化就会互相覆盖（双击打开的文件被会话恢复抹掉）。
 let openChain: Promise<unknown> = Promise.resolve();
@@ -128,217 +124,30 @@ function serialized<T>(fn: () => Promise<T>): Promise<T> {
   return run;
 }
 
-/** 不可变地更新树中某个节点。 */
-function updateNode(
-  nodes: TreeNode[],
-  path: string,
-  fn: (node: TreeNode) => TreeNode,
-): TreeNode[] {
-  return nodes.map((node) => {
-    if (node.path === path) return fn(node);
-    if (node.children && pathUtil.isUnder(path, node.path)) {
-      return { ...node, children: updateNode(node.children, path, fn) };
-    }
-    return node;
-  });
-}
-
-function removeNode(nodes: TreeNode[], path: string): TreeNode[] {
-  return nodes
-    .filter((node) => node.path !== path)
-    .map((node) =>
-      node.children && pathUtil.isUnder(path, node.path)
-        ? { ...node, children: removeNode(node.children, path) }
-        : node,
-    );
-}
-
-/** 可见节点平铺序列（Shift 连选用）。 */
-export function flattenVisible(tree: TreeNode[], expanded: Set<string>): TreeNode[] {
-  const out: TreeNode[] = [];
-  const walk = (nodes: TreeNode[]) => {
-    for (const node of nodes) {
-      if (node.loading) continue; // 占位行不参与扁平序列
-      out.push(node);
-      if (node.isDir && expanded.has(node.path) && node.children) walk(node.children);
-    }
-  };
-  walk(tree);
-  return out;
-}
-
-/** 全树查找节点（不受展开状态限制），供展开时按需加载子目录。 */
-function findNode(nodes: TreeNode[], path: string): TreeNode | null {
-  for (const n of nodes) {
-    if (n.path === path) return n;
-    if (n.isDir && n.children && pathUtil.isUnder(path, n.path)) {
-      const found = findNode(n.children, path);
-      if (found) return found;
-    }
-  }
-  return null;
-}
-
-/**
- * 目录清单缓存：hover 预取与展开点击共用，冷目录只枚举一次。
- * 全量失效点在 refresh/openFolder（所有变更操作最终都走 refresh）。
- */
-const dirCache = new Map<string, TreeNode[]>();
-const dirInflight = new Map<string, Promise<TreeNode[]>>();
-let dirCacheVersion = 0;
 let workspaceGeneration = 0;
 let refreshGeneration = 0;
-
-function invalidateDirCache() {
-  dirCacheVersion++;
-  dirCache.clear();
-  dirInflight.clear();
-}
-
-async function loadDir(path: string): Promise<TreeNode[]> {
-  const hit = dirCache.get(path);
-  if (hit) return hit;
-  const cacheVer = dirCacheVersion;
-  let p = dirInflight.get(path);
-  if (!p) {
-    const showHidden = useUi.getState().prefs.showHiddenFiles === true;
-    p = fs
-      .readDir(path)
-      .then((entries) => {
-        const visible = showHidden ? entries : entries.filter((e) => !e.name.startsWith("."));
-        const nodes = sortNodes(visible.map(toNode));
-        if (cacheVer === dirCacheVersion) {
-          dirCache.set(path, nodes);
-        }
-        return nodes;
-      })
-      .finally(() => {
-        dirInflight.delete(path);
-      });
-    dirInflight.set(path, p);
-  }
-  return p;
-}
-
-/** 悬停预取目录内容：点击展开时数据已就绪，消除冷目录的"点了没反应"。 */
-export function prefetchDir(path: string): void {
-  void loadDir(path).catch(() => {});
-}
-
-/// 首层不自动展开的重目录（展开时再按需加载，避免首屏/刷新卡顿）。
-const HEAVY_DIRS = new Set(["node_modules", "dist", "target", "build", "out", "release", ".git", ".toolchain", ".next"]);
-
-/** 格式化字节数为可读体积文本 */
-function formatFileSize(bytes: number): string {
-  if (bytes < 1024) return `${bytes} B`;
-  if (bytes < 1024 * 1024) return `${Number((bytes / 1024).toFixed(1))} KB`;
-  return `${Number((bytes / (1024 * 1024)).toFixed(2))} MB`;
-}
-
-let bypassedLargePath: string | null = null;
-
-/** 根据偏好设置校验大文件并弹窗确认是否打开；返回 true 表示允许继续打开。 */
-async function confirmLargeFileIfNeeded(path: string, byteSize?: number): Promise<boolean> {
-  if (bypassedLargePath === path) return true;
-  if (!byteSize || byteSize <= 0) return true;
-  const prefs = useUi.getState().prefs;
-  if (prefs.largeFileWarnEnabled === false) return true;
-  const limitNum = Number(prefs.largeFileWarnSize ?? 5);
-  if (!Number.isFinite(limitNum) || limitNum <= 0) return true;
-  const unit = prefs.largeFileWarnUnit === "KB" ? "KB" : "MB";
-  const thresholdBytes = limitNum * (unit === "KB" ? 1024 : 1024 * 1024);
-  if (byteSize < thresholdBytes) return true;
-
-  return useUi.getState().confirm({
-    title: t("文件过大提示"),
-    message: t("文件「{name}」大小为 {size}，已达到或超过提示阈值（{limit}）。直接打开可能导致程序卡顿或崩溃，是否仍要打开？", {
-      name: pathUtil.name(path),
-      size: formatFileSize(byteSize),
-      limit: `${limitNum} ${unit}`,
-    }),
-    confirmText: t("仍要打开"),
-    cancelText: t("取消"),
-    danger: true,
-  });
-}
-
 let autoSaveTimer: ReturnType<typeof setTimeout> | null = null;
-let saveChain: Promise<unknown> = Promise.resolve();
 let saveInFlightCount = 0;
 let externalCheckPromise: Promise<void> | null = null;
 let lastExternalCheckAt = 0;
 
-function withSaveLock<T>(fn: () => Promise<T>): Promise<T> {
-  const run = saveChain.then(fn, fn);
-  saveChain = run.catch(() => {});
-  return run;
+function ensureSavedBeforeSwitch(): Promise<boolean> {
+  return runEnsureSavedBeforeSwitch({
+    clearAutoSaveTimer: () => {
+      if (autoSaveTimer) {
+        clearTimeout(autoSaveTimer);
+        autoSaveTimer = null;
+      }
+    },
+    getState: () => useWorkspace.getState(),
+  });
 }
 
-/**
- * 切换文件、目录或帮助文档前，同步冲刷活动编辑器的未防抖修改并处理未保存状态。
- * 返回 true 表示可继续切换；返回 false 表示保存失败或用户取消。
- */
-async function ensureSavedBeforeSwitch(): Promise<boolean> {
-  flushActiveEditor();
-  if (autoSaveTimer) {
-    clearTimeout(autoSaveTimer);
-    autoSaveTimer = null;
-  }
-  const { dirty, activePath, save } = useWorkspace.getState();
-  if (!dirty || activePath?.startsWith("help://")) return true;
-  const hasSavedTarget = Boolean(activePath && !activePath.startsWith("untitled://"));
-  const autoSaveOnSwitch = hasSavedTarget && useUiAutoSave() && useUi.getState().prefs.autoSaveOnSwitch !== false;
-  if (autoSaveOnSwitch) {
-    return await save({ force: true });
-  }
-  const shouldSave = await useUi.getState().confirm({
-    title: t("未保存的更改"),
-    message: t("当前文档有未保存的更改，切换前是否保存？"),
-    confirmText: t("保存并切换"),
-    cancelText: t("放弃更改"),
+function commitSaveToPath(targetPath: string, capturedContent: string): Promise<boolean> {
+  return runCommitSaveToPath(targetPath, capturedContent, {
+    getState: () => useWorkspace.getState(),
+    applySaved: (patch) => useWorkspace.setState(patch),
   });
-  if (!shouldSave) return true;
-  return await save({ force: true });
-}
-
-async function commitSaveToPath(targetPath: string, capturedContent: string): Promise<boolean> {
-  diagLog("info", "workspace.commitSave", `write target=${pathUtil.name(targetPath)} len=${capturedContent.length}`);
-  // 保存时插入末尾换行符（偏好设置）
-  let out = finalNewlineEnabled && capturedContent.length > 0 && !capturedContent.endsWith("\n")
-    ? capturedContent + "\n"
-    : capturedContent;
-  const eol = useUi.getState().prefs.defaultEol;
-  if (eol === "crlf") {
-    out = out.replace(/\r?\n/g, "\r\n");
-  }
-  const wrote: unknown = await fs.writeFile(targetPath, out);
-  if (wrote === false) {
-    throw new Error("writeFile returned false");
-  }
-  diagLog("info", "workspace.commitSave", `wrote ok target=${pathUtil.name(targetPath)}`);
-  const st = await fs.stat(targetPath).catch(() => null);
-  const diskMtime = st?.mtime ?? useWorkspace.getState().diskMtime;
-  const diskSize = st?.size ?? out.length;
-  // 内存编辑态统一以 LF 为基线（避免 CodeMirror / Milkdown 的 \n 序列化与 CRLF 落盘串产生假差异）；
-  // 仅磁盘快照 diskContent 保留真实落盘文本（含 \r\n）。
-  const editorBaseline = eol === "crlf" ? out.replace(/\r\n/g, "\n") : out;
-  const currentContent = useWorkspace.getState().content;
-  const unchanged = currentContent === capturedContent || currentContent === editorBaseline;
-  useWorkspace.setState({
-    activePath: targetPath,
-    content: unchanged ? editorBaseline : currentContent,
-    savedContent: editorBaseline,
-    diskContent: out,
-    diskMtime,
-    diskSize,
-    dirty: !unchanged,
-    error: null,
-  });
-  const root = useWorkspace.getState().rootPath;
-  if (root && pathUtil.isUnder(targetPath, root)) {
-    void useWorkspace.getState().refresh().then(() => useWorkspace.getState().selectOnly(targetPath)).catch(() => {});
-  }
-  return true;
 }
 
 export const useWorkspace = create<WorkspaceState>((set, get) => ({
@@ -441,8 +250,8 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
       // 否则 openFolder 会清空刚打开的文档，表现为"文件闪一下变空白"。
       if (get().activePath) return;
       const prefs = useUi.getState().prefs;
-      const startupAction = String(prefs.startupAction ?? (restoreSessionEnabled ? "restore" : "blank"));
-      if (startupAction === "blank" || !restoreSessionEnabled) return;
+      const startupAction = String(prefs.startupAction ?? (isRestoreSessionEnabled() ? "restore" : "blank"));
+      if (startupAction === "blank" || !isRestoreSessionEnabled()) return;
       if (startupAction === "new") {
         const ext = String(prefs.defaultFileExt ?? "md").replace(/^\./, "") || "md";
         set({
@@ -538,7 +347,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
     next.add(path);
     const node = findNode(tree, path);
     if (node?.isDir && node.children === null) {
-      const cached = dirCache.get(path);
+      const cached = getCachedDir(path);
       if (cached) {
         set({
           expanded: next,
@@ -729,11 +538,11 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
       await get().openFolder(dir).catch(() => {});
     }
     // 跳过重复体积确认：暂将确认记录于 bypassedLargePath，由 openFile 读取后清除
-    bypassedLargePath = path;
+    setBypassedLargePath(path);
     try {
       await get().openFile(path);
     } finally {
-      if (bypassedLargePath === path) bypassedLargePath = null;
+      if (getBypassedLargePath() === path) setBypassedLargePath(null);
     }
   }),
 
@@ -1353,20 +1162,3 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
     return externalCheckPromise;
   },
 }));
-
-/* 自动保存开关由 UI store 提供；避免循环依赖用惰性读取。 */
-let autoSaveEnabled = true;
-export function setAutoSave(enabled: boolean) {
-  autoSaveEnabled = enabled;
-}
-let finalNewlineEnabled = true;
-export function setFinalNewline(enabled: boolean) {
-  finalNewlineEnabled = enabled;
-}
-let restoreSessionEnabled = true;
-export function setRestoreSession(enabled: boolean) {
-  restoreSessionEnabled = enabled;
-}
-function useUiAutoSave(): boolean {
-  return autoSaveEnabled && useUi.getState().autoSave !== false;
-}

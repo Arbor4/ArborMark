@@ -1,0 +1,328 @@
+/* ── 编辑器（CodeMirror 6 岛）────────────────────────────────────────────── */
+
+/* 彻底清除编辑器获焦时的点状虚线/外框（覆盖 CM6 默认 outline: 1px dotted #212121 与浏览器 focus ring） */
+html body .cm-editor,
+html body .cm-editor.cm-focused,
+html body [class*="cm-editor"],
+div.cm-editor,
+div.cm-editor.cm-focused,
+.cm-editor,
+.cm-editor.cm-focused,
+.cm-scroller,
+.cm-scroller:focus,
+.cm-scroller:focus-visible,
+.cm-content,
+.cm-content:focus,
+.cm-content:focus-visible,
+.am-editor-host,
+.am-editor-host:focus,
+.am-editor-host:focus-visible,
+.am-editor-host *,
+.am-editor-host *:focus,
+.am-editor-host *:focus-visible,
+.am-milkdown-host,
+.am-milkdown-host:focus,
+.am-milkdown-host:focus-visible,
+.am-milkdown-host *,
+.am-milkdown-host *:focus,
+.am-milkdown-host *:focus-visible,
+.am-milkdown-host .ProseMirror,
+.am-milkdown-host .ProseMirror:focus,
+.am-milkdown-host .ProseMirror:focus-visible,
+main[aria-label="编辑区"],
+main[aria-label="编辑区"]:focus,
+main[aria-label="编辑区"]:focus-visible,
+[data-testid="code-host"],
+[data-testid="milkdown-host"] {
+  outline: none !important;
+  outline-style: none !important;
+  outline-width: 0 !important;
+  outline-color: transparent !important;
+  box-shadow: none !important;
+}
+
+.am-editor-host {
+  height: 100%;
+  position: relative;
+}
+.am-editor-host .cm-editor {
+  height: 100%;
+  background: transparent;
+  font-family: var(--am-font-editor);
+  font-size: var(--am-editor-size);
+  outline: none !important;
+}
+.am-editor-host .cm-scroller {
+  font-family: inherit;
+  line-height: var(--am-editor-line-height);
+  overflow: auto;
+}
+.am-editor-host .cm-content {
+  max-width: var(--am-editor-width);
+  margin: 0 auto;
+  padding: 48px clamp(24px, 5vw, 64px) 45vh;
+  caret-color: var(--am-accent);
+}
+/* 代码模式：贴紧左侧全宽，移除多余左边距 */
+.am-editor-host.am-code-left .cm-content {
+  max-width: none;
+  margin: 0;
+  padding: 10px 16px 45vh 0;
+}
+.am-editor-host.am-code-left .cm-gutters {
+  padding-left: 0;
+}
+.am-editor-host.am-code-left .cm-lineNumbers .cm-gutterElement {
+  min-width: 2.5ch;
+  padding: 0 4px 0 6px;
+}
+.am-editor-host.am-code-left .cm-foldGutter {
+  width: 14px;
+}
+.am-editor-host.am-code-left .cm-line {
+  padding: 0 2px;
+}
+/* 行号 / 折叠槽：固定宽度 + 稳定间距，点击折叠不抖动 */
+.am-editor-host .cm-gutters { border-right: 1px solid var(--am-border); }
+.am-editor-host .cm-lineNumbers .cm-gutterElement { min-width: 3ch; padding: 0 4px 0 10px; }
+.am-editor-host .cm-foldGutter { width: 14px; }
+.am-editor-host .cm-foldGutter .cm-gutterElement {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  cursor: pointer;
+  color: var(--am-text-muted);
+  transition: color 0.12s ease;
+}
+.am-editor-host .cm-foldGutter .cm-gutterElement:hover { color: var(--am-accent); }
+.am-editor-host .am-fold-marker {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 14px;
+  height: 14px;
+  line-height: 1;
+}
+.am-editor-host .am-fold-marker svg {
+  display: block;
+}
+.am-editor-host .am-fold-marker.folded {
+  color: var(--am-accent);
+}
+.am-editor-host .cm-line {
+  padding: 0 2px;
+}
+.am-editor-host .cm-cursor,
+.am-editor-host .cm-dropCursor {
+  border-left-color: var(--am-accent);
+  border-left-width: 2px;
+}
+.am-editor-host .cm-selectionBackground,
+.am-editor-host .cm-content ::selection {
+  background: var(--am-selection-bg) !important;
+}
+.am-editor-host .cm-activeLine {
+  background: color-mix(in srgb, var(--am-text) 3.5%, transparent);
+  border-radius: 4px;
+}
+.am-editor-host .cm-gutters {
+  background: var(--am-bg-editor, var(--am-bg));
+  border-right: 1px solid var(--am-border);
+  color: var(--am-text-muted);
+  position: sticky;
+  left: 0;
+  z-index: 10;
+}
+.am-editor-host .cm-activeLineGutter {
+  background: color-mix(in srgb, var(--am-text) 5%, var(--am-bg-editor, var(--am-bg)));
+  color: var(--am-text-secondary);
+}
+.am-editor-host .cm-matchingBracket {
+  background: var(--am-accent-soft);
+  outline: 1px solid color-mix(in srgb, var(--am-accent) 40%, transparent);
+}
+.am-editor-host .cm-searchMatch {
+  background: color-mix(in srgb, var(--am-warning) 30%, transparent);
+  border-radius: 2px;
+}
+.am-editor-host .cm-searchMatch-selected {
+  background: color-mix(in srgb, var(--am-accent) 40%, transparent);
+}
+.am-editor-host .cm-tooltip {
+  background: var(--am-bg-elevated);
+  border: 1px solid var(--am-border);
+  border-radius: var(--am-radius);
+  box-shadow: var(--am-shadow-menu);
+  color: var(--am-text);
+  font-family: var(--am-font-ui);
+  font-size: 13px;
+}
+.am-editor-host .cm-tooltip-autocomplete ul li[aria-selected] {
+  background: var(--am-accent-soft);
+  color: var(--am-text);
+}
+.am-editor-host .cm-panels {
+  background: var(--am-bg-elevated);
+  border-color: var(--am-border);
+  color: var(--am-text);
+}
+.am-editor-host .cm-panel.cm-search {
+  font-family: var(--am-font-ui);
+  font-size: 13px;
+  padding: 8px 12px;
+}
+.am-editor-host .cm-panel.cm-search input,
+.am-editor-host .cm-panel.cm-search button {
+  font-family: inherit;
+  font-size: 12.5px;
+}
+.am-editor-host .cm-panel.cm-search input {
+  background: var(--am-bg-input);
+  border: 1px solid var(--am-border);
+  border-radius: 6px;
+  color: var(--am-text);
+  padding: 3px 8px;
+}
+.am-editor-host .cm-panel.cm-search button {
+  background: var(--am-bg-hover);
+  border: 1px solid var(--am-border);
+  border-radius: 6px;
+  color: var(--am-text);
+  padding: 3px 10px;
+  cursor: pointer;
+}
+.am-editor-host .cm-panel.cm-search label {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  margin-left: 8px;
+  color: var(--am-text-secondary);
+}
+
+/* Markdown 语法高亮（源码可见部分） */
+.am-editor-host .tok-heading {
+  color: var(--am-md-heading);
+  font-weight: 700;
+}
+.am-editor-host .tok-heading1 {
+  font-size: 1.7em;
+  line-height: 1.35;
+}
+.am-editor-host .tok-heading2 {
+  font-size: 1.4em;
+  line-height: 1.4;
+}
+.am-editor-host .tok-heading3 {
+  font-size: 1.18em;
+}
+.am-editor-host .tok-heading4,
+.am-editor-host .tok-heading5,
+.am-editor-host .tok-heading6 {
+  font-size: 1.05em;
+}
+.am-editor-host .tok-meta {
+  color: var(--am-md-meta);
+}
+.am-editor-host .tok-link {
+  color: var(--am-md-link);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.am-editor-host .tok-url {
+  color: var(--am-md-meta);
+}
+.am-editor-host .tok-emphasis {
+  font-style: italic;
+}
+.am-editor-host .tok-strong {
+  font-weight: 700;
+}
+.am-editor-host .tok-strikethrough {
+  text-decoration: line-through;
+}
+.am-editor-host .tok-monospace {
+  font-family: var(--am-font-mono);
+  font-size: 0.9em;
+  background: var(--am-md-code-bg);
+  color: var(--am-md-code-text);
+  border-radius: 4px;
+  padding: 1px 4px;
+}
+.am-editor-host .tok-codeblock {
+  font-family: var(--am-font-mono);
+  font-size: 0.88em;
+}
+.am-editor-host .tok-quote {
+  color: var(--am-text-secondary);
+  border-left: 3px solid var(--am-md-quote-border);
+  padding-left: 12px;
+  background: var(--am-md-quote-bg);
+  border-radius: 0 4px 4px 0;
+}
+.am-editor-host .tok-list {
+  color: var(--am-accent);
+}
+.am-editor-host .tok-hr {
+  color: var(--am-md-hr);
+}
+.am-editor-host .tok-comment {
+  color: var(--am-md-meta);
+}
+.am-editor-host .tok-keyword {
+  color: var(--am-info);
+}
+.am-editor-host .tok-string {
+  color: var(--am-success);
+}
+.am-editor-host .tok-number {
+  color: var(--am-warning);
+}
+
+/* 混合渲染：光标离开后隐藏标记符号（即时渲染手感） */
+.am-editor-host .am-hidden-mark {
+  font-size: 0;
+  letter-spacing: -1ch;
+  visibility: hidden;
+}
+.am-editor-host .am-task-checkbox {
+  appearance: none;
+  width: 15px;
+  height: 15px;
+  border: 1.5px solid var(--am-border-strong);
+  border-radius: 4px;
+  vertical-align: -2px;
+  margin-right: 6px;
+  cursor: pointer;
+  position: relative;
+  background: var(--am-bg-input);
+  transition: background 0.15s ease, border-color 0.15s ease;
+}
+.am-editor-host .am-task-checkbox:checked {
+  background: var(--am-accent);
+  border-color: var(--am-accent);
+}
+.am-editor-host .am-task-checkbox:checked::after {
+  content: "";
+  position: absolute;
+  left: 4px;
+  top: 1px;
+  width: 4px;
+  height: 8px;
+  border: solid var(--am-accent-text);
+  border-width: 0 2px 2px 0;
+  transform: rotate(45deg);
+}
+.am-editor-host .am-task-done {
+  color: var(--am-text-muted);
+  text-decoration: line-through;
+}
+
+/* 专注模式：非当前段落淡化 */
+.am-editor-host.am-focus-mode .cm-line:not(.am-active-block) {
+  opacity: 0.32;
+  transition: opacity 0.25s ease;
+}
+.am-editor-host.am-focus-mode .cm-line.am-active-block {
+  opacity: 1;
+}

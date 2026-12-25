@@ -1,0 +1,158 @@
+/* ── 基础 ─────────────────────────────────────────────────────────────────── */
+
+html,
+body,
+#root {
+  height: 100%;
+}
+
+/* ── 原生标题栏防 I-beam 光标残留缓冲层：视口最顶端 3px 强制锁定默认指针 ── */
+#root::before {
+  content: "";
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  z-index: 999999;
+  pointer-events: auto;
+  cursor: default !important;
+}
+
+body {
+  margin: 0;
+  font-family: var(--am-font-ui);
+  background-color: var(--am-bg);
+  color: var(--am-text);
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+}
+
+::selection {
+  background: var(--am-selection-bg);
+  color: var(--am-selection-text);
+}
+
+/* 焦点可见性：键盘导航有清晰焦点环，鼠标点击不显示 */
+:focus-visible {
+  outline: 2px solid var(--am-accent);
+  outline-offset: 1px;
+  border-radius: 3px;
+}
+/* 文本输入聚焦不画焦点环：反馈由容器背景/边框承担（复选框保留焦点环） */
+input:not([type="checkbox"]):focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: none;
+}
+
+/* ── 滚动条：系统自己的视觉语言（细槽 + 圆角滑块，hover 加宽） ────────────── */
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--am-text) 24%, transparent) transparent;
+}
+*::-webkit-scrollbar {
+  width: 10px;
+  height: 10px;
+  background: transparent;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background: color-mix(in srgb, var(--am-text) 22%, transparent);
+  border: 3px solid transparent;
+  background-clip: padding-box;
+  border-radius: 999px;
+  min-height: 32px;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: color-mix(in srgb, var(--am-text) 38%, transparent);
+  border-width: 2px;
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-thumb:active {
+  background: color-mix(in srgb, var(--am-text) 50%, transparent);
+  border-width: 2px;
+  background-clip: padding-box;
+}
+*::-webkit-scrollbar-corner {
+  background: transparent;
+}
+
+/* ── 通用动效 ─────────────────────────────────────────────────────────────── */
+
+/* 入场动效仅用 transform：WKWebView 在窗口被遮挡时会暂停 CSS 动画，
+   若从 opacity:0 起始会导致弹窗/卡片停在透明帧（只剩遮罩、内容不可见）。
+   保持内容始终不透明，动画只负责位移/缩放。 */
+@keyframes am-fade-in {
+  from {
+    transform: translateY(4px);
+  }
+  to {
+    transform: translateY(0);
+  }
+}
+@keyframes am-pop-in {
+  from {
+    transform: translateY(6px) scale(0.98);
+  }
+  to {
+    transform: translateY(0) scale(1);
+  }
+}
+@keyframes am-slide-right {
+  from {
+    transform: translateX(-8px);
+  }
+  to {
+    transform: translateX(0);
+  }
+}
+@keyframes am-toast-in {
+  from {
+    transform: translateY(12px) scale(0.96);
+  }
+  to {
+    transform: translateY(0) scale(1);
+  }
+}
+
+.am-fade-in {
+  animation: am-fade-in 0.16s ease-out;
+}
+.am-pop-in {
+  animation: am-pop-in 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.am-slide-right {
+  animation: am-slide-right 0.18s ease-out;
+}
+.am-toast-in {
+  animation: am-toast-in 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *:not(.cm-cursorLayer):not(.cm-cursor):not(svg):not(svg *),
+  *:not(svg):not(svg *)::before,
+  *:not(svg):not(svg *)::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0s !important;
+  }
+}
+
+/* Mermaid v11 renders HTML labels inside <foreignObject> in an offscreen body SVG
+ * and immediately shrinks them before measuring getBBox(); any CSS transition delays
+ * layout convergence and explodes viewBox / Dagre bounds. */
+svg foreignObject,
+svg foreignObject * {
+  transition: none !important;
+}
+
+/* ── 玻璃表面（主题开启 --am-glass-blur 时生效） ─────────────────────────── */
+
+.am-glass {
+  backdrop-filter: blur(var(--am-glass-blur)) saturate(160%);
+  -webkit-backdrop-filter: blur(var(--am-glass-blur)) saturate(160%);
+}
