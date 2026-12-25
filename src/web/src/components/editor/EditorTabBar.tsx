@@ -3,8 +3,8 @@
  * - 左侧提供文档浏览历史「后退 / 前进」按钮（支持 ⌘[ / ⌘] 与鼠标侧键）；
  * - 中间支持多标签切换、未保存圆点指示、中键关闭、拖拽排序、同名文件父目录消歧及右键菜单。
  */
-import { useMemo, useRef, useState } from "react";
-import { ChevronLeft, ChevronRight, X, Copy, FolderSearch, XCircle } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ChevronLeft, ChevronRight, LocateFixed, X, Copy, FolderSearch, XCircle } from "lucide-react";
 import { useWorkspace } from "@/stores/workspace";
 import { useUi } from "@/stores/ui";
 import { pathUtil } from "@/bridge/fs";
@@ -34,13 +34,52 @@ export function EditorTabBar() {
   const reorderTab = useWorkspace((s) => s.reorderTab);
   const expandTo = useWorkspace((s) => s.expandTo);
   const selectOnly = useWorkspace((s) => s.selectOnly);
-  const setPanel = useUi((s) => s.setPanel);
+  const showPanel = useUi((s) => s.showPanel);
   const toast = useUi((s) => s.toast);
 
   const scrollerRef = useRef<HTMLDivElement>(null);
+  const tabRefs = useRef(new Map<string, HTMLDivElement>());
   const [dragIdx, setDragIdx] = useState<number | null>(null);
   const [overIdx, setOverIdx] = useState<number | null>(null);
   const [ctx, setCtx] = useState<{ x: number; y: number; path: string } | null>(null);
+
+  const scrollTabIntoView = useCallback(
+    (path: string, behavior: ScrollBehavior = "smooth", center = false) => {
+      const scroller = scrollerRef.current;
+      const tab = tabRefs.current.get(path);
+      if (!scroller || !tab) return;
+      const scrollerWidth = scroller.clientWidth;
+      const tabLeft = tab.offsetLeft;
+      const tabWidth = tab.offsetWidth;
+      const tabRight = tabLeft + tabWidth;
+      const currentLeft = scroller.scrollLeft;
+
+      let nextLeft: number | null = null;
+      if (center) {
+        nextLeft = tabLeft - (scrollerWidth - tabWidth) / 2;
+      } else if (tabLeft < currentLeft + 8) {
+        nextLeft = tabLeft - 12;
+      } else if (tabRight > currentLeft + scrollerWidth - 8) {
+        nextLeft = tabRight - scrollerWidth + 12;
+      }
+      if (nextLeft === null) return;
+      const maxScroll = Math.max(0, scroller.scrollWidth - scrollerWidth);
+      scroller.scrollTo({ left: Math.max(0, Math.min(maxScroll, nextLeft)), behavior });
+    },
+    [],
+  );
+
+  // 打开新文件或切换激活标签时，自动横向滚动标签栏确保对应标签完整可见
+  useEffect(() => {
+    if (!activePath) return;
+    const raf = requestAnimationFrame(() => scrollTabIntoView(activePath, "smooth", false));
+    return () => cancelAnimationFrame(raf);
+  }, [activePath, openTabs.length, scrollTabIntoView]);
+
+  const locateCurrentFile = () => {
+    if (!activePath) return;
+    scrollTabIntoView(activePath, "smooth", true);
+  };
 
   const duplicateNames = useMemo(() => {
     const counts = new Map<string, number>();
@@ -90,7 +129,7 @@ export function EditorTabBar() {
           icon: <FolderSearch size={13} />,
           disabled: ctx.path.startsWith("help://") || ctx.path.startsWith("untitled://"),
           run: () => {
-            setPanel("files");
+            showPanel("files");
             void expandTo(ctx.path);
             selectOnly(ctx.path);
           },
@@ -101,7 +140,7 @@ export function EditorTabBar() {
   return (
     <div
       data-testid="editor-tab-bar"
-      className="am-no-print flex h-[34px] shrink-0 items-center border-b border-line bg-panel/70 px-1.5 select-none"
+      className="am-no-print flex h-[38px] shrink-0 items-center border-b border-line bg-panel/70 px-1.5 select-none"
     >
       <div className="flex shrink-0 items-center gap-0.5 pr-1">
         <Tooltip label={backHint} side="bottom">
@@ -113,6 +152,17 @@ export function EditorTabBar() {
             className="flex h-6 w-6 items-center justify-center rounded-md text-ink-secondary transition-colors hover:bg-hover hover:text-ink disabled:opacity-30 disabled:hover:bg-transparent"
           >
             <ChevronLeft size={14} />
+          </button>
+        </Tooltip>
+        <Tooltip label="定位当前文件" side="bottom">
+          <button
+            type="button"
+            aria-label="定位当前文件"
+            disabled={!activePath}
+            onClick={() => locateCurrentFile()}
+            className="flex h-6 w-6 items-center justify-center rounded-md text-ink-secondary transition-colors hover:bg-hover hover:text-ink disabled:opacity-30 disabled:hover:bg-transparent"
+          >
+            <LocateFixed size={13} />
           </button>
         </Tooltip>
         <Tooltip label={fwdHint} side="bottom">
@@ -137,7 +187,7 @@ export function EditorTabBar() {
           if (!el || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
           el.scrollLeft += e.deltaY;
         }}
-        className="flex min-w-0 flex-1 items-end gap-0.5 overflow-x-auto px-1 pt-1 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        className="am-tab-scroller flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto px-1 pt-1 pb-[5px]"
       >
         {openTabs.map((tabPath, idx) => {
           const active = tabPath === activePath;
@@ -150,6 +200,10 @@ export function EditorTabBar() {
           return (
             <div
               key={tabPath}
+              ref={(el) => {
+                if (el) tabRefs.current.set(tabPath, el);
+                else tabRefs.current.delete(tabPath);
+              }}
               role="tab"
               aria-selected={active}
               draggable
@@ -186,9 +240,9 @@ export function EditorTabBar() {
                 setDragIdx(null);
                 setOverIdx(null);
               }}
-              className={`group flex h-[28px] max-w-[210px] min-w-[90px] shrink-0 cursor-pointer items-center gap-1.5 rounded-t-md border px-2.5 text-[12px] transition-colors ${
+              className={`group flex h-[26px] max-w-[210px] min-w-[90px] shrink-0 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 text-[12px] transition-colors ${
                 active
-                  ? "border-line border-b-transparent bg-editor text-ink"
+                  ? "border-line bg-editor text-ink shadow-xs"
                   : "border-transparent bg-transparent text-ink-secondary hover:bg-hover/70 hover:text-ink"
               } ${isOver ? "ring-1 ring-accent" : ""}`}
             >

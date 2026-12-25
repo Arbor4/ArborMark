@@ -60,6 +60,7 @@ interface UiState {
   outlineActive: string | null;
 
   setPanel: (panel: PanelId) => void;
+  showPanel: (panel: PanelId) => void;
   toggleSidebar: () => void;
   toggleChrome: () => void;
   setSidebarWidth: (width: number) => void;
@@ -277,6 +278,7 @@ export const useUi = create<UiState>((set, get) => ({
       set({ panel, sidebarVisible: true });
     }
   },
+  showPanel: (panel) => set({ panel, sidebarVisible: true }),
   toggleSidebar: () => set((s) => ({ sidebarVisible: !s.sidebarVisible })),
   // 整条 chrome（活动栏 + 面板侧边栏）一起折叠/展开
   toggleChrome: () =>

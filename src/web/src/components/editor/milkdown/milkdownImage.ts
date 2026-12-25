@@ -12,7 +12,7 @@ import { useWorkspace } from "@/stores/workspace";
 import { pathUtil } from "@/bridge/fs";
 import { invoke, isTauri } from "@/bridge/ipc";
 import { t } from "@/bridge/i18n";
-import { resolveImageSrcAsync, MAGNIFIER_SVG } from "../imageSrc";
+import { getCachedImageSrc, resolveImageSrcAsync, MAGNIFIER_SVG } from "../imageSrc";
 import { pickLocalImagePaths, preferredImageInsertMode, resolveImagePathEntries } from "../imageInsert";
 import { convertImageSrcToBase64, convertDataUrlToLocalPath } from "../imageAssets";
 import { useUi } from "@/stores/ui";
@@ -349,6 +349,15 @@ export const imageView = $view(imageSchema.node, () => (initialNode, view: Edito
     const src = (node.attrs.src as string) || "";
     if (!src) return; // 未配置图片时不预览
     const alt = (node.attrs.alt as string) || "";
+    // 优先复用编辑区已完成加载的 img.currentSrc 或内存缓存，避免首次放大重复 IPC 读取
+    const imgEl = dom.querySelector("img") as HTMLImageElement | null;
+    const readyUrl =
+      (imgEl && imgEl.complete && imgEl.naturalWidth > 0 && imgEl.currentSrc) ||
+      getCachedImageSrc(src);
+    if (readyUrl) {
+      useLightbox.getState().openImage(readyUrl, alt, src);
+      return;
+    }
     resolveImageSrcAsync(src).then((url) => {
       useLightbox.getState().openImage(url || src, alt, src);
     });

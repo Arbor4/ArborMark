@@ -416,7 +416,7 @@ export function installMenuBridge() {
     },
     reopenClosedFile: () => void ws().reopenClosedTab(),
     revealInSidebar: () => {
-      ui().setPanel("files");
+      ui().showPanel("files");
       const p = ws().activePath;
       if (p) ws().expandTo(p);
     },

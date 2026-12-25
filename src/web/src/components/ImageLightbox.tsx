@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import katex from "katex";
 import { X, ZoomIn, ZoomOut, Maximize2, ImageOff, Scan, MoveHorizontal } from "lucide-react";
 import { useLightbox } from "@/stores/lightbox";
@@ -27,20 +27,54 @@ export function ImageLightbox() {
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [natural, setNatural] = useState({ w: 0, h: 0 });
   const stageRef = useRef<HTMLDivElement>(null);
+  const imgRef = useRef<HTMLImageElement>(null);
+  const mediaKeyRef = useRef("");
   const svgHostRef = useRef<HTMLDivElement>(null);
   const mathHostRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    if (!open) return;
-    setScale(1);
-    setStatus("loading");
-    setNatural({ w: 0, h: 0 });
-  }, [open, kind, src, svg, tex]);
 
   const stageSize = useCallback(() => {
     const r = stageRef.current?.getBoundingClientRect();
     return { sw: r?.width ?? window.innerWidth, sh: r?.height ?? window.innerHeight };
   }, []);
+
+  const markImageReady = useCallback(
+    (imgEl: HTMLImageElement) => {
+      const w = imgEl.naturalWidth;
+      const h = imgEl.naturalHeight;
+      if (w <= 0) return;
+      setNatural({ w, h });
+      const { sw, sh } = stageSize();
+      setScale(initialImageView(w, h, sw, sh).scale);
+      setStatus("ready");
+      requestAnimationFrame(() => {
+        if (stageRef.current) stageRef.current.scrollTop = 0;
+      });
+    },
+    [stageSize],
+  );
+
+  useLayoutEffect(() => {
+    if (!open) {
+      mediaKeyRef.current = "";
+      return;
+    }
+    const key = `${kind}|${src}|${svg}|${tex}`;
+    // 命中缓存或 data URL 在 WebKit 下可能于 effect 前就已完成解码，直接置为 ready 防止状态被覆盖回 loading
+    if (kind === "image") {
+      const imgEl = imgRef.current;
+      if (imgEl && imgEl.complete && imgEl.naturalWidth > 0) {
+        mediaKeyRef.current = key;
+        markImageReady(imgEl);
+        return;
+      }
+    }
+    if (mediaKeyRef.current !== key) {
+      mediaKeyRef.current = key;
+      setScale(1);
+      setStatus("loading");
+      setNatural({ w: 0, h: 0 });
+    }
+  }, [open, kind, src, svg, tex, markImageReady]);
 
   const zoomTo = useCallback((next: number) => {
     const st = stageRef.current;
@@ -187,23 +221,24 @@ export function ImageLightbox() {
         {kind === "image" && status !== "error" && (
           <div className="am-img-center">
             <img
+              ref={imgRef}
               key={src}
               src={src}
               alt={alt || name}
               draggable={false}
-              onLoad={(e) => {
-                const w = e.currentTarget.naturalWidth, h = e.currentTarget.naturalHeight;
-                setNatural({ w, h });
-                const { sw, sh } = stageSize();
-                setScale(initialImageView(w, h, sw, sh).scale);
-                setStatus("ready");
-                requestAnimationFrame(() => {
-                  if (stageRef.current) stageRef.current.scrollTop = 0;
-                });
-              }}
+              onLoad={(e) => markImageReady(e.currentTarget)}
               onError={() => setStatus("error")}
               className="max-w-none select-none"
-              style={{ width: natural.w * scale, height: natural.h * scale, opacity: status === "ready" ? 1 : 0, boxShadow: "0 12px 48px rgba(0,0,0,0.5)" }}
+              style={
+                natural.w > 0
+                  ? {
+                      width: natural.w * scale,
+                      height: natural.h * scale,
+                      opacity: status === "ready" ? 1 : 0,
+                      boxShadow: "0 12px 48px rgba(0,0,0,0.5)",
+                    }
+                  : { opacity: 0, position: "absolute", pointerEvents: "none" }
+              }
             />
           </div>
         )}

@@ -97,6 +97,17 @@ export function resolveImageSrc(src: string): string {
 }
 
 const dataUrlCache = new Map<string, string>();
+const inflightCache = new Map<string, Promise<string>>();
+
+/** 同步读取已缓存的图片地址（远程 / data / blob / asset 原样返回，本地路径命中缓存才返回）。 */
+export function getCachedImageSrc(src: string): string | null {
+  if (!src) return null;
+  if (/^(https?:|data:|blob:|asset:)/i.test(src) || src.startsWith("http://asset.")) return src;
+  let decoded = src;
+  try { decoded = decodeURIComponent(src); } catch { /* 保留原样 */ }
+  const abs = toAbsolute(decoded);
+  return dataUrlCache.get(abs) ?? null;
+}
 
 /** 桌面端优先经 IPC 读为 data URL（资产协议 scope 可能为空），失败回退 asset；浏览器原样返回。 */
 export async function resolveImageSrcAsync(src: string): Promise<string> {
@@ -104,29 +115,37 @@ export async function resolveImageSrcAsync(src: string): Promise<string> {
   let decoded = src;
   try { decoded = decodeURIComponent(src); } catch { /* 保留原样 */ }
   const abs = toAbsolute(decoded);
-  if (!isTauri()) {
-    // 浏览器 mock：读取内存文件，SVG / data URI 转成可加载的 data URL
-    const hit = dataUrlCache.get(abs);
-    if (hit) return hit;
-    try {
-      const text = await fs.readFile(abs);
-      if (typeof text === "string" && text) {
-        const url = text.startsWith("data:")
-          ? text
-          : text.trim().startsWith("<svg")
-            ? `data:image/svg+xml;utf8,${encodeURIComponent(text)}`
-            : "";
-        if (url) { dataUrlCache.set(abs, url); return url; }
-      }
-    } catch { /* 非 mock 资源，原样返回 */ }
-    return resolveImageSrc(src);
-  }
   const hit = dataUrlCache.get(abs);
   if (hit) return hit;
-  try {
-    const url = await invoke<string | null>("images.readDataUrl", { path: abs });
-    if (url) { dataUrlCache.set(abs, url); return url; }
-  } catch { /* 回退 asset */ }
-  await ensureImageConverter();
-  return resolveImageSrc(src);
+  const inflight = inflightCache.get(abs);
+  if (inflight) return inflight;
+
+  const task = (async () => {
+    if (!isTauri()) {
+      // 浏览器 mock：读取内存文件，SVG / data URI 转成可加载的 data URL
+      try {
+        const text = await fs.readFile(abs);
+        if (typeof text === "string" && text) {
+          const url = text.startsWith("data:")
+            ? text
+            : text.trim().startsWith("<svg")
+              ? `data:image/svg+xml;utf8,${encodeURIComponent(text)}`
+              : "";
+          if (url) { dataUrlCache.set(abs, url); return url; }
+        }
+      } catch { /* 非 mock 资源，原样返回 */ }
+      return resolveImageSrc(src);
+    }
+    try {
+      const url = await invoke<string | null>("images.readDataUrl", { path: abs });
+      if (url) { dataUrlCache.set(abs, url); return url; }
+    } catch { /* 回退 asset */ }
+    await ensureImageConverter();
+    return resolveImageSrc(src);
+  })().finally(() => {
+    inflightCache.delete(abs);
+  });
+
+  inflightCache.set(abs, task);
+  return task;
 }
