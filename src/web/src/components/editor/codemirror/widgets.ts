@@ -6,8 +6,8 @@
 import { EditorView, WidgetType } from "@codemirror/view";
 import hljs from "highlight.js/lib/common";
 import katex from "katex";
-import mermaid from "mermaid";
 import "katex/dist/katex.min.css";
+import { loadMermaid } from "../mermaidLoader";
 import { renderMarkdown } from "../preview";
 import { resolveImageSrc, ensureImageConverter, MAGNIFIER_SVG } from "../imageSrc";
 import { useLightbox } from "@/stores/lightbox";
@@ -383,7 +383,8 @@ function renderMermaid(code: string): Promise<string> {
   if (mermaidFailed.has(key)) return Promise.reject(new Error("cached failure"));
   const dark = document.documentElement.getAttribute("data-theme-mode") === "dark";
   const sig = themeSignature();
-  return Promise.resolve().then(() => {
+  return loadMermaid()
+    .then((mermaid) => {
       // 主题变化或首次：以当前主题 token 重新初始化
       if (!mermaidReady || mermaidLastSig !== sig) {
         mermaid.initialize({

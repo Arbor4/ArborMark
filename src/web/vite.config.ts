@@ -29,7 +29,6 @@ export default defineConfig({
           const pkg = id.slice(nmIdx + "node_modules/".length);
           if (pkg.startsWith("katex/")) return "katex";
           if (pkg.startsWith("highlight.js/")) return "hljs";
-          if (pkg.startsWith("mermaid/dist/mermaid.core")) return "mermaid-core";
           if (pkg.startsWith("@milkdown/") || pkg.startsWith("prosemirror-")) return "milkdown";
           if (pkg.startsWith("@codemirror/") || pkg.startsWith("@lezer/")) return "editor";
           if (pkg.startsWith("markdown-it") || pkg.startsWith("dompurify/")) return "preview";

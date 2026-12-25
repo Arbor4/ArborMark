@@ -6,14 +6,17 @@
  *   防抖实时重渲染（语法中途出错保留上一帧并提示），完成/Esc/外部点击收起为纯图表。
  * - attrs.value 为单一数据源（修复 contentDOM 与 attrs 不一致）。
  */
-import { $view } from "@milkdown/utils";
-import { diagramSchema } from "@milkdown/plugin-diagram";
-import mermaid from "mermaid";
+import { $inputRule, $nodeSchema, $remark, $view } from "@milkdown/utils";
+import { InputRule } from "@milkdown/prose/inputrules";
+import { visit } from "unist-util-visit";
 import type { Node as ProseNode } from "@milkdown/prose/model";
 import type { EditorView } from "@milkdown/prose/view";
 import { t } from "@/bridge/i18n";
 import { useLightbox } from "@/stores/lightbox";
 import { createZoomButton } from "../imageSrc";
+import { loadMermaid } from "../mermaidLoader";
+
+type MermaidApi = (typeof import("mermaid"))["default"];
 
 let diagramUid = 0;
 let lastThemeKey = "";
@@ -28,7 +31,7 @@ function cssVar(name: string, fallback: string): string {
 }
 
 /** 依据当前主题 token 初始化 mermaid（主题变化时重新初始化）。 */
-function ensureMermaid() {
+function ensureMermaid(mermaid: MermaidApi) {
   const dark = document.documentElement.getAttribute("data-theme-mode") === "dark";
   const accent = cssVar("--am-accent", "#42b983");
   const accentSoft = cssVar("--am-accent-soft", "#e8f5ee");
@@ -181,7 +184,9 @@ export function createDiagramNodeView(schema: { node: any }, toMermaid: (code: s
     }
     const id = `am-diagram-${++diagramUid}`;
     try {
-      ensureMermaid();
+      const mermaid = await loadMermaid();
+      if (destroyed || seq !== renderSeq) return;
+      ensureMermaid(mermaid);
       const { svg } = await mermaid.render(id, toMermaid(code));
       if (destroyed || seq !== renderSeq) return;
       renderArea.innerHTML = svg;
@@ -339,5 +344,70 @@ export function createDiagramNodeView(schema: { node: any }, toMermaid: (code: s
   });
 }
 
+/** 将 ```mermaid 代码块转换为 diagram 节点的 remark 插件（替代 @milkdown/plugin-diagram 以移除 mermaid 静态依赖）。 */
+const remarkDiagramPlugin = $remark("remarkMermaid", () => () => (tree: any) => {
+  visit(tree, "code", (node: any, index: number | undefined, parent: any) => {
+    if (!parent || index == null) return;
+    if (String(node.lang ?? "").toLowerCase() === "mermaid") {
+      parent.children.splice(index, 1, { type: "diagram", value: node.value });
+    }
+  });
+});
+
+export const diagramSchema = $nodeSchema("diagram", () => ({
+  group: "block",
+  atom: true,
+  isolating: true,
+  defining: true,
+  marks: "",
+  attrs: { value: { default: "" }, identity: { default: "" } },
+  parseDOM: [
+    {
+      tag: 'div[data-type="diagram"]',
+      getAttrs: (dom) => ({
+        value: (dom as HTMLElement).getAttribute("data-value") ?? "",
+        identity: (dom as HTMLElement).getAttribute("data-id") ?? "",
+      }),
+    },
+  ],
+  toDOM: (node) => [
+    "div",
+    { "data-type": "diagram", "data-value": node.attrs.value, "data-id": node.attrs.identity },
+  ],
+  parseMarkdown: {
+    match: ({ type }: { type: string }) => type === "diagram",
+    runner: (state: any, node: any, type: any) => {
+      state.addNode(type, { value: (node.value as string) ?? "", identity: `d-${++diagramUid}` });
+    },
+  },
+  toMarkdown: {
+    match: (node: ProseNode) => node.type.name === "diagram",
+    runner: (state: any, node: any) => {
+      state.addNode("code", undefined, (node.attrs.value as string) || "", { lang: "mermaid" });
+    },
+  },
+}));
+
+const insertDiagramInputRules = $inputRule(
+  (ctx) =>
+    new InputRule(/^```mermaid$/, (state, _match, start, end) => {
+      const nodeType = diagramSchema.type(ctx);
+      const $start = state.doc.resolve(start);
+      if (!$start.node(-1).canReplaceWith($start.index(-1), $start.indexAfter(-1), nodeType)) {
+        return null;
+      }
+      return state.tr
+        .delete(start, end)
+        .setBlockType(start, start, nodeType, { value: "", identity: `d-${++diagramUid}` });
+    }),
+);
+
 /** Mermaid 图表：源码即 mermaid 语法，直接渲染。 */
 export const mermaidNodeView = createDiagramNodeView(diagramSchema, (c) => c);
+
+export const diagramPlugins = [
+  remarkDiagramPlugin,
+  diagramSchema,
+  insertDiagramInputRules,
+  mermaidNodeView,
+].flat();

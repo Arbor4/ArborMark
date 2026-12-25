@@ -16,11 +16,10 @@ import { history } from "@milkdown/plugin-history";
 import { clipboard } from "@milkdown/plugin-clipboard";
 import { cursor } from "@milkdown/plugin-cursor";
 import { math, katexOptionsCtx, remarkMathPlugin } from "@milkdown/plugin-math";
-import { diagram, mermaidConfigCtx } from "@milkdown/plugin-diagram";
 import { nord } from "@milkdown/theme-nord";
 import { replaceAll, $prose } from "@milkdown/utils";
 import { Plugin, TextSelection } from "@milkdown/prose/state";
-import { mermaidNodeView, resetMermaidTheme } from "./milkdownDiagrams";
+import { diagramPlugins, resetMermaidTheme } from "./milkdownDiagrams";
 import { flowSequencePlugins } from "./milkdownFlowSequence";
 import { tocPlugin } from "./milkdownToc";
 import { emojiPlugin } from "./milkdownEmoji";
@@ -337,11 +336,6 @@ export function MilkdownEditor() {
           trust: false,
           output: "html",
         });
-        ctx.set(mermaidConfigCtx.key, {
-          startOnLoad: false,
-          securityLevel: "loose",
-          theme: "default",
-        });
         resetMermaidTheme();
         // GFM 序列化规范（严格对齐 Typora / VS Code / Obsidian）：
         // 1. 关闭 singleTilde（把 ~ 留给下标）
@@ -471,7 +465,7 @@ export function MilkdownEditor() {
       .use(tocPlugin)
       .use(emptyDocNormalize);
 
-    if (enabled("enableDiagram")) editor = editor.use(diagram).use(mermaidNodeView).use(flowSequencePlugins);
+    if (enabled("enableDiagram")) editor = editor.use(diagramPlugins).use(flowSequencePlugins);
     if (enabled("enableEmoji")) editor = editor.use(emojiPlugin);
     if (enabled("blockHTML")) editor = editor.use(htmlPlugins);
 
