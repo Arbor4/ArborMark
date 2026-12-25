@@ -8,6 +8,7 @@ import { invoke, isTauri } from "@/bridge/ipc";
 import { Switch, Checkbox } from "../common";
 import { ThemeGallery } from "./ThemeGallery";
 import { Section, Row, PrefSwitch, Select } from "./SettingsPrimitives";
+import { findUnusedWorkspaceImages } from "../editor/imageAssets";
 
 const isMacPlatform = typeof navigator !== "undefined" && /Macintosh|Mac OS X/.test(navigator.userAgent);
 
@@ -450,6 +451,51 @@ export function ImageSettings() {
   const prefs = useUi((s) => s.prefs);
   const setPref = useUi((s) => s.setPref);
   const [showHelp, setShowHelp] = useState(false);
+  const [scanning, setScanning] = useState(false);
+  const rootPath = useWorkspace((s) => s.rootPath);
+  const refreshWorkspace = useWorkspace((s) => s.refresh);
+
+  const handleCleanUnusedImages = async () => {
+    const ui = useUi.getState();
+    if (!rootPath) {
+      ui.toast(t("请先打开工作区文件夹"), "info");
+      return;
+    }
+    setScanning(true);
+    try {
+      const { unused, totalBytes } = await findUnusedWorkspaceImages(rootPath);
+      if (unused.length === 0) {
+        ui.toast(t("未发现未使用的本地图片"), "success");
+        return;
+      }
+      const sizeLabel =
+        totalBytes < 1024
+          ? `${totalBytes} B`
+          : totalBytes < 1024 * 1024
+            ? `${(totalBytes / 1024).toFixed(1)} KB`
+            : `${(totalBytes / (1024 * 1024)).toFixed(2)} MB`;
+      const ok = await ui.confirm({
+        title: t("清理未使用图片"),
+        message: t(
+          "扫描到 {count} 张未被工作区 Markdown 引用的本地图片（共 {size}）。\n是否将它们安全移入废纸篓？",
+          { count: unused.length, size: sizeLabel },
+        ),
+        confirmText: t("移入废纸篓"),
+        cancelText: t("取消"),
+        danger: true,
+      });
+      if (!ok) return;
+      let removed = 0;
+      for (const item of unused) {
+        const res = await fs.trash(item.path).catch(() => false);
+        if (res) removed++;
+      }
+      await refreshWorkspace();
+      ui.toast(t("已移入废纸篓 {count} 张未使用图片", { count: removed }), "success");
+    } finally {
+      setScanning(false);
+    }
+  };
   const bool = (k: string, def = true) =>
     prefs[k] === undefined ? def : prefs[k] !== false && prefs[k] !== "false";
   const action = String(prefs.imgInsertAction ?? "assets");
@@ -670,6 +716,24 @@ export function ImageSettings() {
         <p className="mt-2 rounded-md bg-hover px-3 py-2.5 text-[11.5px] leading-relaxed text-ink-secondary">
           {t("拖拽或粘贴图片到编辑区、或经菜单「插入本地图片」时，按以上偏好落盘或上传。浏览器环境粘贴回退为自包含 data URI；桌面端支持真实文件复制与 CLI 图床上传。")}
         </p>
+      </Section>
+
+      <Section title={t("资源清理")}>
+        <Row
+          label={t("清理未使用本地图片")}
+          hint={t("扫描 assets / *.assets 中未被当前工作区 Markdown 引用的图片并安全移入废纸篓")}
+          control={
+            <button
+              type="button"
+              disabled={scanning || !rootPath}
+              onClick={() => void handleCleanUnusedImages()}
+              className="flex h-7 shrink-0 items-center gap-1.5 rounded-md border border-line bg-elevated px-2.5 text-[11.5px] text-ink transition-colors hover:bg-hover disabled:opacity-40"
+            >
+              <Trash2 size={12} />
+              {scanning ? t("扫描中…") : t("扫描并清理")}
+            </button>
+          }
+        />
       </Section>
     </div>
   );

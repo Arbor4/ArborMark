@@ -9,6 +9,7 @@ import hljs from "highlight.js/lib/common";
 import "katex/dist/katex.min.css";
 import { useUi } from "@/stores/ui";
 import { getKatexOptions } from "./milkdown/milkdownMath";
+import { isDirectoryTreeLang, renderDirectoryTreeHtml } from "./milkdown/directoryTree";
 
 const md: MarkdownIt = new MarkdownIt({
   html: false,
@@ -16,6 +17,9 @@ const md: MarkdownIt = new MarkdownIt({
   typographer: false,
   breaks: false,
   highlight: (code, lang) => {
+    if (isDirectoryTreeLang(lang)) {
+      return renderDirectoryTreeHtml(code);
+    }
     if (lang && hljs.getLanguage(lang)) {
       try {
         return `<pre class="hljs"><code>${hljs.highlight(code, { language: lang, ignoreIllegals: true }).value}</code></pre>`;

@@ -549,3 +549,44 @@ export function createDirectoryTreeController(opts: DirectoryTreeRenderOptions) 
     },
   };
 }
+
+function escapeHtml(s: string): string {
+  return s
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+/** 导出 HTML / PNG 长图使用的静态目录树标记（无脚本、仅依赖基础内联与导出 CSS）。 */
+export function renderDirectoryTreeHtml(raw: string): string {
+  const roots = parseDirectoryTree(raw);
+  if (roots.length === 0) {
+    return `<pre class="hljs"><code>${escapeHtml(raw)}</code></pre>`;
+  }
+  const rows: string[] = [];
+  const walk = (nodes: DirectoryTreeNode[], depth: number) => {
+    for (const node of nodes) {
+      const pad = 10 + depth * 20;
+      const icon = node.isDir ? "▾ 📁" : "📄";
+      const comment = node.comment
+        ? `<span class="am-dirtree-export-comment">${escapeHtml(node.comment)}</span>`
+        : "";
+      rows.push(
+        `<div class="am-dirtree-export-row${node.isDir ? " is-dir" : ""}" style="padding-left:${pad}px">` +
+          `<span class="am-dirtree-export-icon">${icon}</span>` +
+          `<span class="am-dirtree-export-name">${escapeHtml(node.name)}</span>` +
+          comment +
+        `</div>`,
+      );
+      if (node.children.length > 0) walk(node.children, depth + 1);
+    }
+  };
+  walk(roots, 0);
+  return (
+    `<div class="am-dirtree-export">` +
+      `<div class="am-dirtree-export-header">Directory tree</div>` +
+      `<div class="am-dirtree-export-body">${rows.join("")}</div>` +
+    `</div>`
+  );
+}

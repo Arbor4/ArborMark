@@ -14,6 +14,8 @@ import { invoke, isTauri } from "@/bridge/ipc";
 import { t } from "@/bridge/i18n";
 import { resolveImageSrcAsync, MAGNIFIER_SVG } from "../imageSrc";
 import { pickLocalImagePaths, preferredImageInsertMode, resolveImagePathEntries } from "../imageInsert";
+import { convertImageSrcToBase64, convertDataUrlToLocalPath } from "../imageAssets";
+import { useUi } from "@/stores/ui";
 
 export const imageView = $view(imageSchema.node, () => (initialNode, view: EditorView, getPos) => {
   let node: ProseNode = initialNode;
@@ -103,6 +105,8 @@ export const imageView = $view(imageSchema.node, () => (initialNode, view: Edito
     const src = (node.attrs.src as string) || "";
     const alt = (node.attrs.alt as string) || "";
     editing = false;
+    dom.dataset.imageSrc = src;
+    dom.dataset.imageAlt = alt;
     dom.classList.remove("am-image-broken", "am-image-editing", "am-image-empty", "am-image-tall", "am-img-scroll");
     dom.innerHTML = "";
     // 空白图片 ![]()：虚线占位框 + 「选择图片」按钮，选择后就地填充
@@ -257,6 +261,47 @@ export const imageView = $view(imageSchema.node, () => (initialNode, view: Edito
       });
     });
 
+    const convertBtn = document.createElement("button");
+    convertBtn.type = "button";
+    convertBtn.className = "am-image-src-convert";
+    const syncConvertLabel = () => {
+      const isData = /^data:image\//i.test(srcInput.value.trim());
+      convertBtn.textContent = isData ? t("转路径") : t("转 Base64");
+      convertBtn.title = isData ? t("保存为本地图片文件并替换为路径") : t("转换为 Base64 Data URI 内嵌");
+    };
+    syncConvertLabel();
+    srcInput.addEventListener("input", syncConvertLabel);
+    convertBtn.addEventListener("mousedown", (e) => e.stopPropagation());
+    convertBtn.addEventListener("click", async (e) => {
+      e.stopPropagation();
+      const cur = srcInput.value.trim();
+      if (!cur) return;
+      convertBtn.disabled = true;
+      try {
+        if (/^data:image\//i.test(cur)) {
+          const next = await convertDataUrlToLocalPath(cur, altInput.value || "image");
+          if (next) {
+            srcInput.value = next;
+            syncConvertLabel();
+            useUi.getState().toast(t("已转为本地图片路径"), "success");
+          } else {
+            useUi.getState().toast(t("转路径需在桌面端且存在有效目录"), "warning");
+          }
+        } else {
+          const dataUrl = await convertImageSrcToBase64(cur);
+          if (dataUrl) {
+            srcInput.value = dataUrl;
+            syncConvertLabel();
+            useUi.getState().toast(t("已转为 Base64 内嵌"), "success");
+          } else {
+            useUi.getState().toast(t("转换 Base64 失败"), "danger");
+          }
+        }
+      } finally {
+        convertBtn.disabled = false;
+      }
+    });
+
     const applyBtn = document.createElement("button");
     applyBtn.type = "button";
     applyBtn.className = "am-image-src-apply";
@@ -286,7 +331,7 @@ export const imageView = $view(imageSchema.node, () => (initialNode, view: Edito
     altInput.addEventListener("keydown", onKey);
     srcInput.addEventListener("keydown", onKey);
 
-    row.append(altInput, srcInput, fileBtn, previewBtn, applyBtn);
+    row.append(altInput, srcInput, fileBtn, convertBtn, previewBtn, applyBtn);
     dom.appendChild(row);
     altInput.focus();
     altInput.select();
