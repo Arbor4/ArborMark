@@ -182,7 +182,7 @@ function milkdownRangeRect(view: PmEditorView, r: FindRange): { top: number; bot
       // 代码块浏览态：在可见高亮区按字符偏移定位到具体行，而非整块居中
       if (block && block.type.name === "code_block" && !dom.classList.contains("am-codeblock-editing")) {
         const viewPre = dom.querySelector("pre.am-codeblock-view");
-        if (viewPre) {
+        if (viewPre && (viewPre as HTMLElement).offsetParent !== null) {
           const rect = rectAtTextOffset(viewPre, r.from - blockPos - 1);
           if (rect) return rect;
         }

@@ -483,9 +483,9 @@ export function installMenuBridge() {
     toggleToolbar: () => ui().toggleToolbar(),
     toggleStatusBar: () => ui().toggleStatusBar(),
     toggleWordCount: () => ui().toggleWordCount(),
-    resetZoom: () => ui().setFontSize(16),
-    zoomIn: () => ui().setFontSize(ui().fontSize + 1),
-    zoomOut: () => ui().setFontSize(ui().fontSize - 1),
+    resetZoom: () => { ui().setFontSize(16); ui().bumpEditorZoomHud(); },
+    zoomIn: () => { ui().setFontSize(ui().fontSize + 1); ui().bumpEditorZoomHud(); },
+    zoomOut: () => { ui().setFontSize(ui().fontSize - 1); ui().bumpEditorZoomHud(); },
     switchDocument: () => ui().setQuickOpen(true),
     pinWindow: () => {
       document.body.classList.add("always-on-top");

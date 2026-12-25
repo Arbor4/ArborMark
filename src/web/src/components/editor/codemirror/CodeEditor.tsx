@@ -347,6 +347,10 @@ export function CodeEditor() {
       applyingExternal.current = false;
       lastPath.current = activePath;
       if (pathChanged) {
+        view.scrollDOM.scrollTop = 0;
+        requestAnimationFrame(() => {
+          if (viewRef.current === view) view.scrollDOM.scrollTop = 0;
+        });
         loadLanguage(activePath ?? "").then((lang) => {
           if (viewRef.current === view) {
             view.dispatch({ effects: langComp.current.reconfigure(lang ?? []) });

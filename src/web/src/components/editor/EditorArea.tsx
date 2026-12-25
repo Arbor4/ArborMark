@@ -1,6 +1,6 @@
-import { lazy, Suspense, useState, useEffect } from "react";
+import { lazy, Suspense, useState, useEffect, useRef } from "react";
 import { useWorkspace } from "@/stores/workspace";
-import { useUi } from "@/stores/ui";
+import { useUi, BASE_EDITOR_FONT_SIZE, editorZoomPercent } from "@/stores/ui";
 import { MilkdownEditor, syntaxSignature } from "./milkdown/MilkdownEditor";
 import { isMarkdownFile, getPreviewKind } from "./codemirror/codeLanguage";
 import { pathUtil } from "@/bridge/fs";
@@ -37,6 +37,64 @@ import { getEditorView } from "./codemirror/EditorHost";
 import { toolbar } from "./toolbarCommands";
 import { useEditorContextMenu, formatShortcut } from "../EditorContextMenu";
 import { useLang } from "@/bridge/i18n";
+
+/** 主体编辑区双指/快捷键缩放提示条：实时显示当前缩放比例并在停顿后自动隐退。 */
+function EditorZoomHud() {
+  const fontSize = useUi((s) => s.fontSize);
+  const setFontSize = useUi((s) => s.setFontSize);
+  const hudSeq = useUi((s) => s.editorZoomHudSeq);
+  const bumpHud = useUi((s) => s.bumpEditorZoomHud);
+  const [visible, setVisible] = useState(false);
+  const [hovered, setHovered] = useState(false);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+
+  useEffect(() => {
+    if (hudSeq === 0) return;
+    setVisible(true);
+    if (timerRef.current) clearTimeout(timerRef.current);
+    if (!hovered) {
+      timerRef.current = setTimeout(() => setVisible(false), 1500);
+    }
+    return () => {
+      if (timerRef.current) clearTimeout(timerRef.current);
+    };
+  }, [hudSeq, hovered]);
+
+  if (!visible) return null;
+
+  const pct = editorZoomPercent(fontSize);
+  return (
+    <div
+      role="status"
+      aria-live="polite"
+      data-testid="editor-zoom-hud"
+      onMouseEnter={() => {
+        setHovered(true);
+        if (timerRef.current) clearTimeout(timerRef.current);
+      }}
+      onMouseLeave={() => {
+        setHovered(false);
+        timerRef.current = setTimeout(() => setVisible(false), 900);
+      }}
+      className="am-no-print am-pop-in pointer-events-auto absolute bottom-11 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full border border-line bg-elevated/92 px-3.5 py-1.5 text-[12px] text-ink shadow-menu backdrop-blur-md"
+    >
+      <span className="font-semibold tabular-nums">{pct}%</span>
+      <span className="tabular-nums text-[11px] text-ink-muted">{fontSize}px</span>
+      {fontSize !== BASE_EDITOR_FONT_SIZE && (
+        <button
+          type="button"
+          onClick={() => {
+            setFontSize(BASE_EDITOR_FONT_SIZE);
+            bumpHud();
+          }}
+          className="ml-0.5 rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-medium text-accent transition-colors hover:bg-accent hover:text-on-accent"
+        >
+          100%
+        </button>
+      )}
+    </div>
+  );
+}
 
 /** 编辑区：工具栏 + 编辑（即时渲染）/ 源码双态。 */
 export function EditorArea() {
@@ -178,6 +236,7 @@ export function EditorArea() {
             <CodeEditor />
           )}
         </Suspense>
+        <EditorZoomHud />
       </div>
       {!previewKind && ctxMenu.menu}
     </main>

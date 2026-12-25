@@ -243,6 +243,7 @@ export function MilkdownEditor() {
   const pendingDocSyncRef = useRef(false);
   const isComposingRef = useRef(false);
   const suppressTypewriterUntilRef = useRef(0);
+  const resetScrollGuardRef = useRef<(() => void) | null>(null);
 
   // 立即将挂起的 Markdown 序列化写入全局 Workspace，保证保存、失焦、切换时零数据丢失
   const currentBullet = (): BulletMarker => {
@@ -656,9 +657,13 @@ export function MilkdownEditor() {
     pendingMarkdownRef.current = null;
     pendingDocSyncRef.current = false;
 
-    // 2. 外部重载时尽量保持滚动位置；切换文件时重置回顶部
+    // 2. 外部重载时尽量保持滚动位置；切换文件时重置回顶部并清空聚焦保活滚动记忆
     const scroller = containerRef.current?.parentElement;
     const prevScrollTop = reloadTriggered && !pathChanged ? scroller?.scrollTop : 0;
+    if (pathChanged) {
+      resetScrollGuardRef.current?.();
+      suppressTypewriterUntilRef.current = performance.now() + 200;
+    }
 
     // 3. 置位 loading 与交互标记，避免 replaceAll 触发 listener 被误当成用户打字
     loadingRef.current = true;
@@ -668,7 +673,14 @@ export function MilkdownEditor() {
     try {
       editor.action(replaceAll(content || ""));
       editor.action((ctx) => {
-        const md = ctx.get(serializerCtx)(ctx.get(editorViewCtx).state.doc);
+        const view = ctx.get(editorViewCtx);
+        if (pathChanged) {
+          const startSel = TextSelection.atStart(view.state.doc);
+          if (!view.state.selection.eq(startSel)) {
+            view.dispatch(view.state.tr.setSelection(startSel).setMeta("addToHistory", false));
+          }
+        }
+        const md = ctx.get(serializerCtx)(view.state.doc);
         useWorkspace.getState().setBaseline(normalizeMarkdown(md, currentBullet()));
       });
       updateEmptyHint();
@@ -676,7 +688,16 @@ export function MilkdownEditor() {
       loadingRef.current = false;
     }
 
-    if (reloadTriggered && !pathChanged && scroller && prevScrollTop != null && prevScrollTop > 0) {
+    if (pathChanged && scroller) {
+      resetScrollGuardRef.current?.();
+      scroller.scrollTop = 0;
+      requestAnimationFrame(() => {
+        if (scroller) {
+          resetScrollGuardRef.current?.();
+          scroller.scrollTop = 0;
+        }
+      });
+    } else if (reloadTriggered && !pathChanged && scroller && prevScrollTop != null && prevScrollTop > 0) {
       requestAnimationFrame(() => {
         if (scroller) scroller.scrollTop = prevScrollTop;
       });
@@ -769,6 +790,11 @@ export function MilkdownEditor() {
       }
     };
 
+    resetScrollGuardRef.current = () => {
+      savedScrollTop = 0;
+      cancelPendingRestore();
+    };
+
     const onPointerDown = (e: PointerEvent) => {
       if (scroller.contains(e.target as Node)) {
         lastHostPointerAt = performance.now();
@@ -853,6 +879,7 @@ export function MilkdownEditor() {
     window.addEventListener("focus", preserveScrollOnFocus);
 
     return () => {
+      resetScrollGuardRef.current = null;
       cancelPendingRestore();
       scroller.removeEventListener("pointerdown", onPointerDown, true);
       scroller.removeEventListener("wheel", onWheel, true);

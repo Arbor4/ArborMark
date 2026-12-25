@@ -1,5 +1,5 @@
 import { lazy, Suspense, useEffect, useState } from "react";
-import { useUi } from "@/stores/ui";
+import { useUi, MIN_EDITOR_FONT_SIZE, MAX_EDITOR_FONT_SIZE } from "@/stores/ui";
 import { useWorkspace } from "@/stores/workspace";
 import { useSearch } from "@/stores/search";
 import { useLightbox } from "@/stores/lightbox";
@@ -216,25 +216,37 @@ export default function App() {
     return () => window.removeEventListener("keydown", onKey);
   }, []);
 
-  /* 支持 Ctrl/Cmd + 鼠标滚轮缩放字号 (Typora 外观偏好：按住 Ctrl 时使用鼠标滑轮缩放) */
+  /* 支持触控板双指捏合 / Ctrl/Cmd + 鼠标滚轮缩放字号，并在主体编辑区实时显示当前缩放比例 */
   useEffect(() => {
+    let pinchAccum = 0;
     let lastWheelTime = 0;
+    let lastStepTime = 0;
+    const STEP_DELTA = 18;
     const onWheel = (e: WheelEvent) => {
       if (!e.ctrlKey && !e.metaKey) return;
+      if (useLightbox.getState().open) return;
       const ui = useUi.getState();
       if (ui.prefs.zoomOnScroll === false) return;
 
       e.preventDefault();
       const now = performance.now();
-      if (now - lastWheelTime < 60) return;
+      if (now - lastWheelTime > 240) pinchAccum = 0;
       lastWheelTime = now;
+      pinchAccum += e.deltaY;
 
-      const delta = e.deltaY;
-      const current = ui.fontSize;
-      if (delta < 0 && current < 28) {
-        ui.setFontSize(current + 1);
-      } else if (delta > 0 && current > 12) {
-        ui.setFontSize(current - 1);
+      if (Math.abs(pinchAccum) >= STEP_DELTA) {
+        const dir = pinchAccum < 0 ? 1 : -1;
+        pinchAccum = 0;
+        if (now - lastStepTime < 35) {
+          ui.bumpEditorZoomHud();
+          return;
+        }
+        lastStepTime = now;
+        const next = Math.min(MAX_EDITOR_FONT_SIZE, Math.max(MIN_EDITOR_FONT_SIZE, ui.fontSize + dir));
+        if (next !== ui.fontSize) ui.setFontSize(next);
+        ui.bumpEditorZoomHud();
+      } else if (Math.abs(e.deltaY) >= 2) {
+        ui.bumpEditorZoomHud();
       }
     };
 

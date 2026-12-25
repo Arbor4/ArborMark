@@ -15,6 +15,7 @@ import hljs from "highlight.js/lib/common";
 import type { Node as ProseNode, NodeType } from "@milkdown/prose/model";
 import type { EditorView } from "@milkdown/prose/view";
 import { useUi } from "@/stores/ui";
+import { isDirectoryTreeLang, createDirectoryTreeController } from "./directoryTree";
 
 function escapeHtml(s: string): string {
   return s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
@@ -118,7 +119,11 @@ export const codeHighlightPlugin = $prose((ctx) => {
 export const codeBlockNodeView = $view(codeBlockSchema.node, () => (initialNode, view: EditorView, getPos) => {
   let node: ProseNode = initialNode;
   let editing = false;
+  let treeCodePinned = false;
   let destroyed = false;
+
+  const isTreeBlock = () => isDirectoryTreeLang(node.attrs.language as string);
+  const isTreeCodeVisible = () => editing || treeCodePinned;
 
   const dom = document.createElement("div");
   dom.className = "am-codeblock";
@@ -153,7 +158,28 @@ export const codeBlockNodeView = $view(codeBlockSchema.node, () => (initialNode,
   contentDOM.className = "hljs";
   editPre.appendChild(contentDOM);
   body.append(gutter, viewArea, editPre);
-  dom.append(header, body);
+
+  let treeCtrl!: ReturnType<typeof createDirectoryTreeController>;
+  treeCtrl = createDirectoryTreeController({
+    getText: () => node.textContent,
+    getLanguage: () => (node.attrs.language as string) || "tree",
+    isCodeMode: () => isTreeCodeVisible(),
+    onSwitchToTree: () => {
+      treeCodePinned = false;
+      if (editing) exitEdit();
+      else syncBlockPresentation();
+      window.getSelection()?.removeAllRanges();
+      if (view.hasFocus()) (view.dom as HTMLElement).blur();
+    },
+    onSwitchToCode: () => {
+      treeCodePinned = true;
+      if (!editing) enterEdit();
+      else syncBlockPresentation();
+    },
+    onLangClick: (anchor) => openLangEditor(anchor),
+  });
+
+  dom.append(header, treeCtrl.header, treeCtrl.searchBar, treeCtrl.treeContainer, body);
 
   const posOf = () => (typeof getPos === "function" ? getPos() : undefined);
 
@@ -177,13 +203,34 @@ export const codeBlockNodeView = $view(codeBlockSchema.node, () => (initialNode,
     viewCode.innerHTML = code === "" || code.endsWith("\n") ? html + "\u200B" : html;
     syncGutter();
     paintCodeFind();
+    syncBlockPresentation();
+  };
+
+  const syncBlockPresentation = () => {
+    const tree = isTreeBlock();
+    const showCode = !tree || isTreeCodeVisible();
+    dom.classList.toggle("am-dirtree-block", tree);
+    dom.classList.toggle("am-dirtree-mode-code", tree && showCode);
+    header.style.display = tree ? "none" : "flex";
+    treeCtrl.header.style.display = tree ? "flex" : "none";
+    treeCtrl.treeContainer.style.display = tree && !showCode ? "block" : "none";
+    body.style.display = showCode ? "flex" : "none";
+    if (tree && !showCode) {
+      treeCtrl.render();
+    } else if (tree) {
+      treeCtrl.searchBar.style.display = "none";
+      treeCtrl.syncMode();
+    } else {
+      treeCtrl.searchBar.style.display = "none";
+    }
   };
 
   /* ── 语言标签点击编辑：回写围栏信息（```lang）并即时重高亮 ──
      自绘下拉（原生 datalist 在嵌套滚动容器下定位偏移）：fixed 跟随输入框、
      视口不足时向上翻转、键盘导航、主题化样式。 */
-  const LANGS = ["typescript", "javascript", "python", "java", "go", "rust", "c", "cpp", "csharp", "html", "css", "json", "bash", "shell", "sql", "markdown", "yaml", "xml", "php", "ruby", "swift", "kotlin", "diff", "dockerfile", "makefile", "ini", "toml", "lua", "perl", "r", "scala", "powershell", "graphql", "protobuf", "latex", "vim", "plaintext"];
+  const LANGS = ["tree", "dir", "dirtree", "directory-tree", "typescript", "javascript", "python", "java", "go", "rust", "c", "cpp", "csharp", "html", "css", "json", "bash", "shell", "sql", "markdown", "yaml", "xml", "php", "ruby", "swift", "kotlin", "diff", "dockerfile", "makefile", "ini", "toml", "lua", "perl", "r", "scala", "powershell", "graphql", "protobuf", "latex", "vim", "plaintext"];
   let langInput: HTMLInputElement | null = null;
+  let langAnchor: HTMLElement | null = null;
   let dropdown: HTMLDivElement | null = null;
   let options: string[] = [];
   let active = -1;
@@ -241,25 +288,27 @@ export const codeBlockNodeView = $view(codeBlockSchema.node, () => (initialNode,
     renderOptions();
   };
   const commitLang = (commit: boolean) => {
-    if (!langInput) return;
+    if (!langInput || !langAnchor) return;
     const value = langInput.value.trim();
     const input = langInput;
+    const anchor = langAnchor;
     langInput = null;
+    langAnchor = null;
     closeDropdown();
-    header.replaceChild(langBadge, input);
+    anchor.parentElement?.replaceChild(anchor, input);
     if (commit) {
       const pos = posOf();
       if (pos != null && value !== ((node.attrs.language as string) || "")) {
+        if (!isDirectoryTreeLang(value)) treeCodePinned = false;
         view.dispatch(view.state.tr.setNodeMarkup(pos, undefined, { ...node.attrs, language: value }));
       }
     }
     renderView();
     view.focus();
   };
-  langBadge.title = "点击编辑语言";
-  langBadge.addEventListener("click", (e) => {
-    e.stopPropagation();
-    if (langInput) return;
+  const openLangEditor = (anchor: HTMLElement) => {
+    if (langInput || !anchor.parentElement) return;
+    langAnchor = anchor;
     langInput = document.createElement("input");
     langInput.className = "am-codeblock-lang-input";
     langInput.value = (node.attrs.language as string) || "";
@@ -268,7 +317,7 @@ export const codeBlockNodeView = $view(codeBlockSchema.node, () => (initialNode,
     langInput.setAttribute("aria-label", "代码块语言");
     langInput.setAttribute("role", "combobox");
     langInput.setAttribute("aria-expanded", "true");
-    header.replaceChild(langInput, langBadge);
+    anchor.parentElement.replaceChild(langInput, anchor);
     langInput.focus();
     langInput.select();
     openDropdown();
@@ -297,6 +346,11 @@ export const codeBlockNodeView = $view(codeBlockSchema.node, () => (initialNode,
       }
     });
     langInput.addEventListener("blur", () => commitLang(true));
+  };
+  langBadge.title = "点击编辑语言";
+  langBadge.addEventListener("click", (e) => {
+    e.stopPropagation();
+    openLangEditor(langBadge);
   });
   const reposition = () => positionDropdown();
   document.addEventListener("scroll", reposition, true);
@@ -363,6 +417,7 @@ export const codeBlockNodeView = $view(codeBlockSchema.node, () => (initialNode,
       document.addEventListener("mousedown", outsideHandler, true);
     }
     editing = true;
+    syncBlockPresentation();
   };
 
   const enterEdit = (e?: MouseEvent) => {
@@ -459,11 +514,12 @@ export const codeBlockNodeView = $view(codeBlockSchema.node, () => (initialNode,
     update(newNode: ProseNode) {
       if (newNode.type !== node.type) return false;
       node = newNode;
-      if (!editing && selectionInsideThisNode(newNode)) activateEditUI();
+      if (!editing && view.hasFocus() && selectionInsideThisNode(newNode)) activateEditUI();
       if (!editing) renderView();
       else {
         langBadge.textContent = (node.attrs.language as string) || "text";
         syncGutter();
+        syncBlockPresentation();
       }
       return true;
     },
@@ -477,6 +533,7 @@ export const codeBlockNodeView = $view(codeBlockSchema.node, () => (initialNode,
     destroy() {
       destroyed = true;
       closeDropdown();
+      treeCtrl.destroy();
       document.removeEventListener("scroll", reposition, true);
       document.removeEventListener("selectionchange", syncEditBySelection);
       if (outsideHandler) document.removeEventListener("mousedown", outsideHandler, true);

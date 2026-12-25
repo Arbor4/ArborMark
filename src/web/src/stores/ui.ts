@@ -1,5 +1,13 @@
 import { create } from "zustand";
 
+export const BASE_EDITOR_FONT_SIZE = 16;
+export const MIN_EDITOR_FONT_SIZE = 12;
+export const MAX_EDITOR_FONT_SIZE = 24;
+
+export function editorZoomPercent(fontSize: number): number {
+  return Math.round((fontSize / BASE_EDITOR_FONT_SIZE) * 100);
+}
+
 export type PanelId = "files" | "outline" | "search";
 export type EditorMode = "edit" | "source";
 export type ToastKind = "info" | "success" | "warning" | "danger";
@@ -42,6 +50,7 @@ interface UiState {
   confirmDialog: ConfirmDialogState | null;
   autoSave: boolean;
   fontSize: number;
+  editorZoomHudSeq: number;
   editorWidth: "auto" | "standard" | "wide" | "wider" | "full";
   toolbarVisible: boolean;
   statusBarVisible: boolean;
@@ -70,6 +79,7 @@ interface UiState {
   resolveConfirm: (ok: boolean) => void;
   setAutoSave: (enabled: boolean) => void;
   setFontSize: (size: number) => void;
+  bumpEditorZoomHud: () => void;
   setEditorWidth: (width: UiState["editorWidth"]) => void;
   toggleToolbar: () => void;
   toggleStatusBar: () => void;
@@ -248,7 +258,8 @@ export const useUi = create<UiState>((set, get) => ({
   toasts: [],
   confirmDialog: null,
   autoSave: true,
-  fontSize: 16,
+  fontSize: BASE_EDITOR_FONT_SIZE,
+  editorZoomHudSeq: 0,
   editorWidth: "auto",
   toolbarVisible: false,
   statusBarVisible: true,
@@ -328,11 +339,12 @@ export const useUi = create<UiState>((set, get) => ({
     persist(get());
   },
   setFontSize: (size) => {
-    const clamped = Math.min(24, Math.max(12, size));
+    const clamped = Math.min(MAX_EDITOR_FONT_SIZE, Math.max(MIN_EDITOR_FONT_SIZE, size));
     set({ fontSize: clamped });
     document.documentElement.style.setProperty("--am-editor-size", `${clamped}px`);
     persist(get());
   },
+  bumpEditorZoomHud: () => set((s) => ({ editorZoomHudSeq: s.editorZoomHudSeq + 1 })),
   setEditorWidth: (width) => {
     set({ editorWidth: width });
     document.documentElement.style.setProperty("--am-editor-width", EDITOR_WIDTHS[width]);

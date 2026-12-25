@@ -136,6 +136,7 @@ export function ImageLightbox() {
     const onWheel = (e: WheelEvent) => {
       if (e.ctrlKey) {
         e.preventDefault();
+        e.stopPropagation();
         zoomTo(scale * Math.exp(-e.deltaY * 0.0025));
       }
     };

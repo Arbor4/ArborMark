@@ -17,7 +17,7 @@ import {
   AlignVerticalSpaceAround,
   Check,
 } from "lucide-react";
-import { useUi, type PanelId } from "@/stores/ui";
+import { useUi, BASE_EDITOR_FONT_SIZE, editorZoomPercent, type PanelId } from "@/stores/ui";
 import { useWorkspace } from "@/stores/workspace";
 import { useLang } from "@/bridge/i18n";
 import { Tooltip } from "./common";
@@ -264,6 +264,9 @@ export function StatusBar() {
   const toggleFocus = useUi((s) => s.toggleFocusMode);
   const typewriter = useUi((s) => s.typewriterMode);
   const toggleTypewriter = useUi((s) => s.toggleTypewriterMode);
+  const fontSize = useUi((s) => s.fontSize);
+  const setFontSize = useUi((s) => s.setFontSize);
+  const bumpEditorZoomHud = useUi((s) => s.bumpEditorZoomHud);
   const metric = useUi((s) => s.prefs.statusMetric ?? "words");
   const wordsPerMinute = Math.max(50, Number(useUi((s) => s.prefs.wordsPerMinute ?? 300)) || 300);
   const setPref = useUi((s) => s.setPref);
@@ -393,6 +396,21 @@ export function StatusBar() {
           <span className="am-pop-in flex items-center gap-1 px-1.5 text-[11px] text-ok" aria-live="polite">
             <Check size={11} /> {t("已保存")}
           </span>
+        )}
+        {!isPreview && fontSize !== BASE_EDITOR_FONT_SIZE && (
+          <Tooltip label={`${editorZoomPercent(fontSize)}% (${fontSize}px) · 点击重置为 100%`} side="top">
+            <button
+              type="button"
+              data-testid="statusbar-zoom-pill"
+              onClick={() => {
+                setFontSize(BASE_EDITOR_FONT_SIZE);
+                bumpEditorZoomHud();
+              }}
+              className="flex h-6 shrink-0 items-center rounded-md px-1.5 text-[11px] tabular-nums text-ink-secondary transition-colors hover:bg-hover hover:text-ink"
+            >
+              {editorZoomPercent(fontSize)}%
+            </button>
+          </Tooltip>
         )}
         {isPreview && (
           <span className="px-2 text-[11px] text-ink-muted">
