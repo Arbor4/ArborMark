@@ -8,6 +8,7 @@ import { SelectionSearchBubble } from "../SelectionSearchBubble";
 import { LinkEditBubble } from "../LinkEditBubble";
 import { FindInFile } from "../FindInFile";
 import { refreshOutlineSync, resetOutlineSync } from "./outlineSync";
+import { EditorTabBar } from "./EditorTabBar";
 import { Tooltip } from "../common";
 
 const CodeEditor = lazy(() => import("./codemirror/CodeEditor").then((m) => ({ default: m.CodeEditor })));
@@ -154,6 +155,7 @@ export function EditorArea() {
 
   return (
     <main className="relative flex min-w-0 flex-1 flex-col bg-editor" aria-label={t("编辑区")}>
+      <EditorTabBar />
       {/* 悬浮工具栏：只放工具按钮（保存走 Ctrl+S/菜单/自动保存）；窄窗口自动换行、始终居中 */}
       {toolbarVisible && !isCodeFile && !previewKind && (
       <div className="am-no-print am-glass absolute bottom-[44px] left-1/2 z-30 flex max-w-[calc(100%-20px)] -translate-x-1/2 flex-wrap items-center justify-center gap-x-0.5 gap-y-0.5 rounded-xl border border-line bg-elevated/95 px-1.5 py-1 shadow-menu backdrop-blur-md">

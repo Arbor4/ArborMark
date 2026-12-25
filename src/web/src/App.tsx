@@ -191,6 +191,15 @@ export default function App() {
       } else if (hit("view.focusMode")) {
         e.preventDefault();
         ui.toggleFocusMode();
+      } else if (hit("nav.back") || (e.altKey && !mod && !e.shiftKey && e.key === "ArrowLeft")) {
+        e.preventDefault();
+        void ws.goBack();
+      } else if (hit("nav.forward") || (e.altKey && !mod && !e.shiftKey && e.key === "ArrowRight")) {
+        e.preventDefault();
+        void ws.goForward();
+      } else if (hit("file.reopenClosedTab")) {
+        e.preventDefault();
+        void ws.reopenClosedTab();
       } else if (hit("file.newWindow")) {
         e.preventDefault();
         window.ClientCommand?.newWindow?.();
@@ -213,7 +222,20 @@ export default function App() {
       }
     };
     window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
+    const onMouseUp = (e: MouseEvent) => {
+      if (e.button === 3) {
+        e.preventDefault();
+        void useWorkspace.getState().goBack();
+      } else if (e.button === 4) {
+        e.preventDefault();
+        void useWorkspace.getState().goForward();
+      }
+    };
+    window.addEventListener("mouseup", onMouseUp);
+    return () => {
+      window.removeEventListener("keydown", onKey);
+      window.removeEventListener("mouseup", onMouseUp);
+    };
   }, []);
 
   /* 支持触控板双指捏合 / Ctrl/Cmd + 鼠标滚轮缩放字号，并在主体编辑区实时显示当前缩放比例 */

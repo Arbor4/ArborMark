@@ -347,9 +347,11 @@ export function CodeEditor() {
       applyingExternal.current = false;
       lastPath.current = activePath;
       if (pathChanged) {
-        view.scrollDOM.scrollTop = 0;
+        const restoreTop = useWorkspace.getState().consumePendingScrollTop();
+        const targetTop = restoreTop ?? 0;
+        view.scrollDOM.scrollTop = targetTop;
         requestAnimationFrame(() => {
-          if (viewRef.current === view) view.scrollDOM.scrollTop = 0;
+          if (viewRef.current === view) view.scrollDOM.scrollTop = targetTop;
         });
         loadLanguage(activePath ?? "").then((lang) => {
           if (viewRef.current === view) {

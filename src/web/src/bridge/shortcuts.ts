@@ -27,6 +27,9 @@ export const SHORTCUT_DEFS: ShortcutDef[] = [
   { id: "view.toggleSource", group: "视图", label: "编辑 / 源码", defaultCombo: "Mod+/" },
   { id: "view.focusMode", group: "视图", label: "专注模式", defaultCombo: "Mod+Shift+D" },
   { id: "view.preferences", group: "视图", label: "偏好设置", defaultCombo: "Mod+," },
+  { id: "nav.back", group: "导航", label: "后退（上一文档）", defaultCombo: "Mod+[" },
+  { id: "nav.forward", group: "导航", label: "前进（下一文档）", defaultCombo: "Mod+]" },
+  { id: "file.reopenClosedTab", group: "文件", label: "重新打开已关闭标签", defaultCombo: "Mod+Shift+T" },
 ];
 
 export function readCustomShortcuts(): Record<string, string> {

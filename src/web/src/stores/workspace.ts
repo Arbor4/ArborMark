@@ -4,9 +4,22 @@ import { t } from "@/bridge/i18n";
 import { invoke, isTauri } from "@/bridge/ipc";
 import { diagLog } from "@/bridge/logger";
 const MOCK_WORKSPACE_ROOT = "/Users/arbor/Notes";
-import { flushActiveEditor } from "@/components/editor/activeEditor";
+import { flushActiveEditor, getActiveEditorScrollTop } from "@/components/editor/activeEditor";
 import { getPreviewKind } from "@/components/editor/codemirror/codeLanguage";
 import { useUi } from "./ui";
+import {
+  pushClosedTab,
+  pushNavHistory,
+  pushTab,
+  pruneNavAndTabs,
+  remapNavAndTabs,
+  removeTab,
+  reorderTabs,
+  updateNavScrollTop,
+  type NavEntry,
+} from "./workspace/navigation";
+
+const helpContentCache = new Map<string, string>();
 
 export interface TreeNode {
   path: string;
@@ -43,6 +56,11 @@ interface WorkspaceState {
   loading: boolean;
   error: string | null;
   recentFolders: { path: string; name: string; pinned: boolean }[];
+  openTabs: string[];
+  closedTabs: string[];
+  navHistory: NavEntry[];
+  navIndex: number;
+  pendingRestoreScrollTop: number | null;
 
   openFolder: (path: string, opts?: { skipDirtyCheck?: boolean }) => Promise<void>;
   openDefault: () => Promise<void>;
@@ -53,9 +71,18 @@ interface WorkspaceState {
   select: (path: string, opts?: { shift?: boolean; toggle?: boolean }) => void;
   selectOnly: (path: string) => void;
   clearSelection: () => void;
-  openFile: (path: string) => Promise<void>;
+  openFile: (path: string, opts?: { fromHistory?: boolean }) => Promise<void>;
   openPath: (path: string) => Promise<void>;
-  openHelp: (name: string, content: string) => Promise<void>;
+  openHelp: (name: string, content: string, opts?: { fromHistory?: boolean }) => Promise<void>;
+  openTab: (path: string) => Promise<void>;
+  goBack: () => Promise<void>;
+  goForward: () => Promise<void>;
+  consumePendingScrollTop: () => number | null;
+  closeTab: (path: string) => Promise<void>;
+  closeOtherTabs: (keepPath: string) => Promise<void>;
+  closeAllTabs: () => Promise<void>;
+  reorderTab: (fromIndex: number, toIndex: number) => void;
+  reopenClosedTab: () => Promise<void>;
   setContent: (text: string) => void;
   markDirty: () => void;
   setBaseline: (text: string) => void;
@@ -332,6 +359,11 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
   loading: false,
   error: null,
   recentFolders: [],
+  openTabs: [],
+  closedTabs: [],
+  navHistory: [],
+  navIndex: -1,
+  pendingRestoreScrollTop: null,
 
   openFolder: async (path, opts) => {
     if (!opts?.skipDirtyCheck && !(await ensureSavedBeforeSwitch())) return;
@@ -355,6 +387,11 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
       reloadToken: s.reloadToken + 1,
       loading: true,
       error: null,
+      openTabs: [],
+      closedTabs: [],
+      navHistory: [],
+      navIndex: -1,
+      pendingRestoreScrollTop: null,
     }));
     try {
       const tree = await loadDir(path);
@@ -608,7 +645,7 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
   selectOnly: (path) => set({ selected: new Set([path]), anchorPath: path }),
   clearSelection: () => set({ selected: new Set(), anchorPath: null }),
 
-  openFile: async (path) => {
+  openFile: async (path, opts) => {
     diagLog("info", "workspace.openFile", `path=${pathUtil.name(path)}`);
     const { activePath } = get();
     if (path === activePath) {
@@ -620,16 +657,31 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
     const preStat = isPreview ? null : await fs.stat(path).catch(() => null);
     if (!isPreview && !(await confirmLargeFileIfNeeded(path, preStat?.size))) return;
     if (!(await ensureSavedBeforeSwitch())) return;
+    // 在切换前记录当前文档的滚动位置，供后退/前进恢复
+    const leavingScrollTop = getActiveEditorScrollTop();
     // 启动恢复/菜单直开文件时可能还没有工作区：挂载父目录，文件树才有上下文。
     if (!get().rootPath) {
       const dir = pathUtil.parent(path);
       if (dir && dir !== path) await get().openFolder(dir, { skipDirtyCheck: true }).catch(() => {});
     }
     try {
+      const buildNavUpdate = (s: WorkspaceState) => {
+        const syncedHistory = updateNavScrollTop(s.navHistory, s.navIndex, leavingScrollTop);
+        const nav = opts?.fromHistory
+          ? { navHistory: syncedHistory, navIndex: s.navIndex }
+          : pushNavHistory(syncedHistory, s.navIndex, path);
+        return {
+          openTabs: pushTab(s.openTabs, path),
+          closedTabs: s.closedTabs.filter((p) => p !== path),
+          navHistory: nav.navHistory,
+          navIndex: nav.navIndex,
+          ...(opts?.fromHistory ? {} : { pendingRestoreScrollTop: null }),
+        };
+      };
       // 图片/PDF/音视频/不支持的二进制：不读文本（避免乱码与大文件内存浪费），
       // 由 EditorArea 按扩展名路由到对应预览视图。
       if (isPreview) {
-        set({
+        set((s) => ({
           activePath: path,
           content: "",
           savedContent: "",
@@ -638,11 +690,12 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
           diskSize: 0,
           dirty: false,
           error: null,
-        });
+          ...buildNavUpdate(s),
+        }));
       } else {
         const content = await fs.readFile(path);
         const st = preStat ?? (await fs.stat(path).catch(() => null));
-        set({
+        set((s) => ({
           activePath: path,
           content,
           savedContent: content,
@@ -651,7 +704,8 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
           diskSize: st?.size ?? content.length,
           dirty: false,
           error: null,
-        });
+          ...buildNavUpdate(s),
+        }));
       }
       get().expandTo(path);
       get().selectOnly(path);
@@ -684,22 +738,192 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
   }),
 
   // 内置帮助文档：只读虚拟文档（help:// 前缀），不落盘、不进入文件树。
-  openHelp: async (name, content) => {
+  openHelp: async (name, content, opts) => {
     if (!(await ensureSavedBeforeSwitch())) return;
     if (autoSaveTimer) {
       clearTimeout(autoSaveTimer);
       autoSaveTimer = null;
     }
+    const helpPath = `help://${name}`;
+    const leavingScrollTop = getActiveEditorScrollTop();
+    helpContentCache.set(helpPath, content);
+    set((s) => {
+      const syncedHistory = updateNavScrollTop(s.navHistory, s.navIndex, leavingScrollTop);
+      const nav = opts?.fromHistory
+        ? { navHistory: syncedHistory, navIndex: s.navIndex }
+        : pushNavHistory(syncedHistory, s.navIndex, helpPath);
+      return {
+        activePath: helpPath,
+        content,
+        savedContent: content,
+        diskContent: "",
+        diskMtime: 0,
+        diskSize: 0,
+        dirty: false,
+        error: null,
+        openTabs: pushTab(s.openTabs, helpPath),
+        navHistory: nav.navHistory,
+        navIndex: nav.navIndex,
+        ...(opts?.fromHistory ? {} : { pendingRestoreScrollTop: null }),
+      };
+    });
+  },
+
+  openTab: async (path) => {
+    if (path.startsWith("help://")) {
+      const cached = helpContentCache.get(path);
+      if (cached != null) await get().openHelp(path.slice("help://".length), cached);
+      return;
+    }
+    await get().openFile(path);
+  },
+
+  goBack: async () => {
+    const { navHistory, navIndex } = get();
+    if (navIndex <= 0) return;
+    const leavingScrollTop = getActiveEditorScrollTop();
+    const nextIdx = navIndex - 1;
+    const target = navHistory[nextIdx];
+    if (!target) return;
+    const syncedHistory = updateNavScrollTop(navHistory, navIndex, leavingScrollTop);
+    if (target.path.startsWith("help://")) {
+      const cached = helpContentCache.get(target.path);
+      if (cached == null) return;
+      set({ navHistory: syncedHistory, navIndex: nextIdx, pendingRestoreScrollTop: target.scrollTop });
+      await get().openHelp(target.path.slice("help://".length), cached, { fromHistory: true });
+      return;
+    }
+    const st = await fs.stat(target.path).catch(() => null);
+    if (!st?.exists) {
+      set((s) => pruneNavAndTabs(s.openTabs, s.closedTabs, syncedHistory, s.navIndex, (p) => p === target.path));
+      useUi.getState().toast(`文件已不存在：${pathUtil.name(target.path)}`, "warning");
+      return;
+    }
+    set({ navHistory: syncedHistory, navIndex: nextIdx, pendingRestoreScrollTop: target.scrollTop });
+    await get().openFile(target.path, { fromHistory: true });
+  },
+
+  goForward: async () => {
+    const { navHistory, navIndex } = get();
+    if (navIndex < 0 || navIndex >= navHistory.length - 1) return;
+    const leavingScrollTop = getActiveEditorScrollTop();
+    const nextIdx = navIndex + 1;
+    const target = navHistory[nextIdx];
+    if (!target) return;
+    const syncedHistory = updateNavScrollTop(navHistory, navIndex, leavingScrollTop);
+    if (target.path.startsWith("help://")) {
+      const cached = helpContentCache.get(target.path);
+      if (cached == null) return;
+      set({ navHistory: syncedHistory, navIndex: nextIdx, pendingRestoreScrollTop: target.scrollTop });
+      await get().openHelp(target.path.slice("help://".length), cached, { fromHistory: true });
+      return;
+    }
+    const st = await fs.stat(target.path).catch(() => null);
+    if (!st?.exists) {
+      set((s) => pruneNavAndTabs(s.openTabs, s.closedTabs, syncedHistory, s.navIndex, (p) => p === target.path));
+      useUi.getState().toast(`文件已不存在：${pathUtil.name(target.path)}`, "warning");
+      return;
+    }
+    set({ navHistory: syncedHistory, navIndex: nextIdx, pendingRestoreScrollTop: target.scrollTop });
+    await get().openFile(target.path, { fromHistory: true });
+  },
+
+  consumePendingScrollTop: () => {
+    const val = get().pendingRestoreScrollTop;
+    if (val !== null) set({ pendingRestoreScrollTop: null });
+    return val;
+  },
+
+  closeTab: async (path) => {
+    const { activePath, openTabs, closedTabs } = get();
+    if (!openTabs.includes(path)) return;
+    if (path === activePath && !(await ensureSavedBeforeSwitch())) return;
+    const { nextTabs, fallbackPath } = removeTab(openTabs, path);
+    const nextClosed = pushClosedTab(closedTabs, path);
+    set({ openTabs: nextTabs, closedTabs: nextClosed });
+    if (path === activePath) {
+      if (fallbackPath) {
+        if (fallbackPath.startsWith("help://")) {
+          const cached = helpContentCache.get(fallbackPath);
+          if (cached != null) {
+            await get().openHelp(fallbackPath.slice("help://".length), cached);
+            return;
+          }
+        } else {
+          await get().openFile(fallbackPath);
+          return;
+        }
+      }
+      set({
+        activePath: null,
+        content: "",
+        savedContent: "",
+        diskContent: "",
+        diskMtime: 0,
+        diskSize: 0,
+        dirty: false,
+        error: null,
+        pendingRestoreScrollTop: null,
+      });
+    }
+  },
+
+  closeOtherTabs: async (keepPath) => {
+    const { activePath, openTabs, closedTabs } = get();
+    const toClose = openTabs.filter((p) => p !== keepPath);
+    if (toClose.length === 0) return;
+    if (activePath && activePath !== keepPath && !(await ensureSavedBeforeSwitch())) return;
+    let nextClosed = closedTabs;
+    for (const p of toClose) nextClosed = pushClosedTab(nextClosed, p);
+    set({ openTabs: openTabs.includes(keepPath) ? [keepPath] : [], closedTabs: nextClosed });
+    if (activePath !== keepPath && openTabs.includes(keepPath)) {
+      if (keepPath.startsWith("help://")) {
+        const cached = helpContentCache.get(keepPath);
+        if (cached != null) await get().openHelp(keepPath.slice("help://".length), cached);
+      } else {
+        await get().openFile(keepPath);
+      }
+    }
+  },
+
+  closeAllTabs: async () => {
+    const { openTabs, closedTabs } = get();
+    if (openTabs.length === 0) return;
+    if (!(await ensureSavedBeforeSwitch())) return;
+    let nextClosed = closedTabs;
+    for (const p of openTabs) nextClosed = pushClosedTab(nextClosed, p);
     set({
-      activePath: `help://${name}`,
-      content,
-      savedContent: content,
+      openTabs: [],
+      closedTabs: nextClosed,
+      activePath: null,
+      content: "",
+      savedContent: "",
       diskContent: "",
       diskMtime: 0,
       diskSize: 0,
       dirty: false,
       error: null,
+      pendingRestoreScrollTop: null,
     });
+  },
+
+  reorderTab: (fromIndex, toIndex) => {
+    set((s) => ({ openTabs: reorderTabs(s.openTabs, fromIndex, toIndex) }));
+  },
+
+  reopenClosedTab: async () => {
+    const closed = [...get().closedTabs];
+    while (closed.length > 0) {
+      const target = closed.pop()!;
+      const st = await fs.stat(target).catch(() => null);
+      if (st?.exists && !st.isDir) {
+        set({ closedTabs: closed });
+        await get().openFile(target);
+        return;
+      }
+    }
+    set({ closedTabs: [] });
+    useUi.getState().toast("没有可恢复的已关闭文件", "info");
   },
 
   setContent: (text) => {
@@ -926,12 +1150,13 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
       set({ error: "重命名失败" });
       return false;
     }
-    const { activePath, selected, expanded } = get();
+    const { activePath, selected, expanded, openTabs, closedTabs, navHistory, navIndex } = get();
     const remap = (p: string) => (p === path || pathUtil.isUnder(p, path) ? to + p.slice(path.length) : p);
     set({
       activePath: activePath ? remap(activePath) : null,
       selected: new Set([...selected].map(remap)),
       expanded: new Set([...expanded].map(remap)),
+      ...remapNavAndTabs(openTabs, closedTabs, navHistory, navIndex, remap),
     });
     await get().refresh();
     return true;
@@ -941,11 +1166,12 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
     for (const path of paths) {
       await fs.trash(path);
     }
-    const { activePath, selected, expanded } = get();
+    const { activePath, selected, expanded, openTabs, closedTabs, navHistory, navIndex } = get();
     const gone = (p: string) => paths.some((t) => p === t || pathUtil.isUnder(p, t));
     set({
       selected: new Set([...selected].filter((p) => !gone(p))),
       expanded: new Set([...expanded].filter((p) => !gone(p))),
+      ...pruneNavAndTabs(openTabs, closedTabs, navHistory, navIndex, gone),
       ...(activePath && gone(activePath)
         ? { activePath: null, content: "", savedContent: "", diskContent: "", diskMtime: 0, diskSize: 0, dirty: false }
         : {}),
@@ -1020,10 +1246,12 @@ export const useWorkspace = create<WorkspaceState>((set, get) => ({
       const finalExpanded = new Set([...nextExpanded].map(remap));
 
       // 单步原子更新：直接在后台把已展开及新展开的子目录全部读取完毕后一次性呈现，绝无闪烁跳变！
+      const { openTabs, closedTabs, navHistory, navIndex } = get();
       await get().refresh(finalExpanded, {
         activePath: activePath ? remap(activePath) : null,
         selected: nextSelected.size ? nextSelected : new Set([...selected].map(remap)),
         error: errors[0] ?? null,
+        ...remapNavAndTabs(openTabs, closedTabs, navHistory, navIndex, remap),
       });
     } else if (errors.length) {
       set({ error: errors[0] });

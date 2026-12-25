@@ -68,3 +68,17 @@ export function allowProgrammaticFocusScroll(ms = 350) {
 export function isProgrammaticFocusScrollAllowed(): boolean {
   return performance.now() < programmaticScrollUntil;
 }
+
+/** 读取当前活跃编辑器的垂直滚动偏移（供跳转历史后退/前进恢复）。 */
+export function getActiveEditorScrollTop(): number {
+  if (!active) return 0;
+  try {
+    if (active.kind === "milkdown") {
+      const host = document.querySelector(".am-milkdown-host") as HTMLElement | null;
+      return host?.parentElement?.scrollTop ?? 0;
+    }
+    return active.view.scrollDOM.scrollTop ?? 0;
+  } catch {
+    return 0;
+  }
+}

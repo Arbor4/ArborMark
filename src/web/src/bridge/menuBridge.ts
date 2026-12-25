@@ -388,7 +388,7 @@ export function installMenuBridge() {
     reloadWithEncoding: (enc: string) => ui().toast(`以 ${enc} 重新加载（当前统一 UTF-8）`, "info"),
     reopenWithEncoding: (enc: string) => ui().toast(`以 ${enc} 重新打开`, "info"),
     updateEncodingMenuState: () => {},
-    reopenClosedFile: () => ui().toast("没有可恢复的已关闭文件", "info"),
+    reopenClosedFile: () => void ws().reopenClosedTab(),
     revealInSidebar: () => {
       ui().setPanel("files");
       const p = ws().activePath;
