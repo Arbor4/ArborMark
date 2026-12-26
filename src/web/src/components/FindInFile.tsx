@@ -4,9 +4,10 @@ import { useFind } from "@/stores/find";
 import { useUi } from "@/stores/ui";
 import { replaceCurrent, replaceAll } from "./editor/findSync";
 import { Tooltip } from "./common";
+import { IS_MAC, formatCombo, getShortcutCombo, matchesCombo } from "@/bridge/shortcuts";
 import { useLang } from "@/bridge/i18n";
 
-/** 文件内搜索（⌘/Ctrl+F）+ 替换（⌘/Ctrl+R）：编辑区顶部居中悬浮框。
+/** 文件内搜索（⌘/Ctrl+F）+ 替换（⌘/Ctrl+H）：编辑区顶部居中悬浮框。
  *  实时计数 + 上下导航 + 大小写开关；左侧箭头展开替换行（单个替换 / 全部替换）。 */
 export function FindInFile() {
   const open = useFind((s) => s.open);
@@ -35,8 +36,9 @@ export function FindInFile() {
   if (!open) return null;
 
   const toggleReplace = () => useFind.getState().setReplaceMode(!useFind.getState().replaceMode);
-  const modR = (e: React.KeyboardEvent) => {
-    if ((e.metaKey || e.ctrlKey) && (e.key === "r" || e.key === "R")) {
+  const replaceLabel = formatCombo(getShortcutCombo("edit.replace"), IS_MAC);
+  const hitReplace = (e: React.KeyboardEvent) => {
+    if (matchesCombo(e.nativeEvent, getShortcutCombo("edit.replace"))) {
       e.preventDefault();
       e.stopPropagation();
       toggleReplace();
@@ -52,7 +54,7 @@ export function FindInFile() {
       className="am-no-print am-glass absolute left-1/2 top-2 z-40 -translate-x-1/2 rounded-lg border border-line bg-elevated/95 px-2 py-1.5 shadow-menu backdrop-blur-md"
     >
       <div className="flex items-center gap-1">
-        <Tooltip label={`${t("find.toggleReplace")} ⌘R`} side="bottom">
+        <Tooltip label={`${t("find.toggleReplace")} ${replaceLabel}`} side="bottom">
           <button
             aria-label={t("find.toggleReplace")}
             aria-pressed={replaceMode}
@@ -69,7 +71,7 @@ export function FindInFile() {
           value={query}
           onChange={(e) => useFind.getState().setQuery(e.target.value)}
           onKeyDown={(e) => {
-            if (modR(e)) return;
+            if (hitReplace(e)) return;
             if (e.key === "Enter") {
               e.preventDefault();
               if (e.shiftKey) useFind.getState().prev();
@@ -139,7 +141,7 @@ export function FindInFile() {
             value={replaceText}
             onChange={(e) => useFind.getState().setReplaceText(e.target.value)}
             onKeyDown={(e) => {
-              if (modR(e)) return;
+              if (hitReplace(e)) return;
               if (e.key === "Enter") {
                 e.preventDefault();
                 if (e.metaKey || e.ctrlKey) replaceAll();

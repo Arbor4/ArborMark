@@ -4,6 +4,7 @@ import { useWorkspace, flattenVisible, type TreeNode } from "@/stores/workspace"
 import { useUi } from "@/stores/ui";
 import { fs, pathUtil } from "@/bridge/fs";
 import { Modal } from "./common";
+import { IS_MAC } from "@/bridge/shortcuts";
 import { useLang } from "@/bridge/i18n";
 
 interface QuickOpenItem {
@@ -135,10 +136,10 @@ export function QuickOpen() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
           onKeyDown={(e) => {
-            if (e.key === "ArrowDown") {
+            if (e.key === "ArrowDown" || (IS_MAC && e.ctrlKey && !e.metaKey && !e.altKey && (e.key === "n" || e.key === "N"))) {
               e.preventDefault();
               setCursor((c) => Math.min(scored.length - 1, c + 1));
-            } else if (e.key === "ArrowUp") {
+            } else if (e.key === "ArrowUp" || (IS_MAC && e.ctrlKey && !e.metaKey && !e.altKey && (e.key === "p" || e.key === "P"))) {
               e.preventDefault();
               setCursor((c) => Math.max(0, c - 1));
             } else if (e.key === "Enter") {

@@ -469,16 +469,12 @@ function toggleLinePrefix(view: EditorView, prefix: string | RegExp): boolean {
 export const markdownKeymap = keymap.of([
   { key: "Mod-b", run: (v) => wrapSelection(v, "**") },
   { key: "Mod-i", run: (v) => wrapSelection(v, "*") },
-  { key: "Mod-e", run: (v) => wrapSelection(v, "`") },
-  { key: "Mod-Shift-x", run: (v) => wrapSelection(v, "~~") },
-  { key: "Mod-Shift-k", run: (v) => wrapSelection(v, "```\n", "\n```") },
-  { key: "Mod-Shift-7", run: (v) => toggleLinePrefix(v, /^\d+\.\s/) },
-  { key: "Mod-Shift-8", run: (v) => toggleLinePrefix(v, /^[-*]\s/) },
-  { key: "Mod-Shift-9", run: (v) => toggleLinePrefix(v, /^>\s?/) },
-  {
-    key: "Mod-Alt-1",
-    run: (v) => toggleLinePrefix(v, /^#\s/),
-  },
+  { key: "Mod-Shift-`", run: (v) => wrapSelection(v, "`") },
+  { key: "Alt-Shift-5", mac: "Ctrl-Shift-`", run: (v) => wrapSelection(v, "~~") },
+  { key: "Mod-Shift-k", mac: "Mod-Alt-c", run: (v) => wrapSelection(v, "```\n", "\n```") },
+  { key: "Mod-Shift-[", mac: "Mod-Alt-o", run: (v) => toggleLinePrefix(v, /^\d+\.\s/) },
+  { key: "Mod-Shift-]", mac: "Mod-Alt-u", run: (v) => toggleLinePrefix(v, /^[-*]\s/) },
+  { key: "Mod-Shift-q", mac: "Mod-Alt-q", run: (v) => toggleLinePrefix(v, /^>\s?/) },
   {
     key: "Tab",
     run: (v) => {

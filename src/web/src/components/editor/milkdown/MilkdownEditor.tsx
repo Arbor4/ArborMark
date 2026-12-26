@@ -9,8 +9,8 @@
  */
 import { useEffect, useRef } from "react";
 import { Editor, rootCtx, defaultValueCtx, editorViewCtx, serializerCtx, remarkStringifyOptionsCtx } from "@milkdown/core";
-import { commonmark, remarkPreserveEmptyLinePlugin } from "@milkdown/preset-commonmark";
-import { gfm, remarkGFMPlugin } from "@milkdown/preset-gfm";
+import { commonmark, inlineCodeKeymap, remarkPreserveEmptyLinePlugin } from "@milkdown/preset-commonmark";
+import { gfm, remarkGFMPlugin, strikethroughKeymap } from "@milkdown/preset-gfm";
 import { listener, listenerCtx } from "@milkdown/plugin-listener";
 import { history } from "@milkdown/plugin-history";
 import { clipboard } from "@milkdown/plugin-clipboard";
@@ -40,6 +40,7 @@ import { taskListNodeView } from "./milkdownTaskList";
 import { listBehaviorPlugin } from "./milkdownList";
 import { useWorkspace } from "@/stores/workspace";
 import { useUi, EDITOR_WIDTHS } from "@/stores/ui";
+import { IS_MAC } from "@/bridge/shortcuts";
 import { t } from "@/bridge/i18n";
 import { diagLog } from "@/bridge/logger";
 import { setActiveEditor, registerEditorFlusher, onUserEdit, isProgrammaticFocusScrollAllowed } from "../activeEditor";
@@ -347,6 +348,13 @@ export function MilkdownEditor() {
           tableCellPadding: true,
           tablePipeAlign: true,
           stringLength: eastAsianWidth,
+        });
+        // 对齐 Typora 原版行内代码 / 删除线快捷键，释放 Mod-e 给「选中当前格式文本」
+        ctx.set(inlineCodeKeymap.key, {
+          ToggleInlineCode: { shortcuts: "Mod-Shift-`" },
+        });
+        ctx.set(strikethroughKeymap.key, {
+          ToggleStrikethrough: { shortcuts: IS_MAC ? "Ctrl-Shift-`" : "Alt-Shift-5" },
         });
         // 内联公式 $...$ 开关（块级 $$ 始终支持）。
         ctx.set(remarkMathPlugin.options.key as never, { singleDollarTextMath: enabled("enableInlineMath") });

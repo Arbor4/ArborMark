@@ -7,6 +7,8 @@
  * 的全部功能在新前端中真实可用。
  */
 import { undo, redo } from "@codemirror/commands";
+import { undo as pmUndo, redo as pmRedo } from "@milkdown/prose/history";
+import { editorViewCtx } from "@milkdown/core";
 import { useWorkspace, setAutoSave as wsSetAutoSave, setFinalNewline as wsSetFinalNewline, setRestoreSession as wsSetRestoreSession } from "@/stores/workspace";
 import { useUi } from "@/stores/ui";
 import { useSearch } from "@/stores/search";
@@ -20,6 +22,7 @@ import { invoke, isTauri } from "@/bridge/ipc";
 import { applyTheme, getAllThemes } from "@/theme/registry";
 import { renderMarkdown } from "@/components/editor/preview";
 import { getEditorView } from "@/components/editor/codemirror/EditorHost";
+import { getMilkdown } from "@/components/editor/activeEditor";
 import { copySelectionAs } from "@/components/editor/selectionCopy";
 import {
   insertImagePaths,
@@ -212,9 +215,25 @@ async function doExport(opts: { type: string }) {
   }
 }
 
-/* ── 编辑命令（delete / copy / paste） ──────────────────────────────────── */
+/* ── 编辑命令（delete / copy / paste，Milkdown 优先，CM6 回退） ────────── */
+
+function deletePmSelection(): boolean {
+  const ed = getMilkdown();
+  if (!ed) return false;
+  return ed.action((ctx) => {
+    const v = ctx.get(editorViewCtx);
+    if (v.state.selection.empty) return false;
+    v.dispatch(v.state.tr.deleteSelection().scrollIntoView());
+    v.focus();
+    return true;
+  });
+}
 
 function deleteWord() {
+  if (getMilkdown()) {
+    EC.selection.selectWord();
+    if (deletePmSelection()) return;
+  }
   const v = getEditorView(); if (!v) return;
   const pos = v.state.selection.main.head;
   const word = v.state.wordAt(pos);
@@ -222,13 +241,25 @@ function deleteWord() {
   v.focus();
 }
 function deleteLine() {
+  if (getMilkdown()) {
+    EC.selection.selectSentence();
+    if (deletePmSelection()) return;
+  }
   const v = getEditorView(); if (!v) return;
   const line = v.state.doc.lineAt(v.state.selection.main.head);
   const to = Math.min(v.state.doc.length, line.to + 1);
   v.dispatch({ changes: { from: line.from, to, insert: "" } }); v.focus();
 }
+function deleteScope() {
+  if (getMilkdown()) {
+    EC.selection.selectStyledScope();
+    if (deletePmSelection()) return;
+  }
+  deleteWord();
+}
 function deleteBlock() {
   EC.selection.selectParagraphOrBlock();
+  if (deletePmSelection()) return;
   const v = getEditorView(); if (!v) return;
   const r = v.state.selection.main;
   v.dispatch({ changes: { from: r.from, to: r.to, insert: "" } }); v.focus();
@@ -476,8 +507,30 @@ export function installMenuBridge() {
     print: () => doExport({ type: "pdf" }),
     export: doExport,
     exportLast: () => doExport({ type: "html" }),
-    undo: () => { const v = getEditorView(); if (v) { undo(v); v.focus(); } },
-    redo: () => { const v = getEditorView(); if (v) { redo(v); v.focus(); } },
+    undo: () => {
+      const ed = getMilkdown();
+      if (ed) {
+        ed.action((ctx) => {
+          const v = ctx.get(editorViewCtx);
+          pmUndo(v.state, v.dispatch);
+          v.focus();
+        });
+        return;
+      }
+      const v = getEditorView(); if (v) { undo(v); v.focus(); }
+    },
+    redo: () => {
+      const ed = getMilkdown();
+      if (ed) {
+        ed.action((ctx) => {
+          const v = ctx.get(editorViewCtx);
+          pmRedo(v.state, v.dispatch);
+          v.focus();
+        });
+        return;
+      }
+      const v = getEditorView(); if (v) { redo(v); v.focus(); }
+    },
     copyAsMarkdown: () => copyAs("markdown"),
     copyAsHTMLSource: () => copyAs("html-source"),
     copyAsPlainText: () => copyAs("plain"),
@@ -485,6 +538,15 @@ export function installMenuBridge() {
     pasteAsPlain: async () => {
       const text = await readClipboardText();
       if (text == null) { ui().toast("无法读取剪贴板", "danger"); return; }
+      const ed = getMilkdown();
+      if (ed) {
+        ed.action((ctx) => {
+          const v = ctx.get(editorViewCtx);
+          v.dispatch(v.state.tr.insertText(text).scrollIntoView());
+          v.focus();
+        });
+        return;
+      }
       const v = getEditorView();
       if (v) {
         const r = v.state.selection.main;
@@ -495,7 +557,7 @@ export function installMenuBridge() {
     deleteWord,
     deleteLine,
     deleteBlock,
-    deleteScope: deleteBlock,
+    deleteScope,
     showPreferencePanel: () => ui().openSettings(),
     setTheme: (theme: string, id?: string) => {
       // 菜单传 (css 文件名, 主题 id)；旧调用只传 id——两者都兼容

@@ -6,6 +6,7 @@
  * 执行条目（clickCode 直接本地执行，role 映射到窗口/剪贴板操作）、全局快捷键表。
  */
 import { invoke } from "@/bridge/ipc";
+import { resolveEventKey } from "@/bridge/shortcuts";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
 export type MenuNodeType = "item" | "check" | "sep" | "sub" | "role";
@@ -154,10 +155,22 @@ interface AccelBinding {
 
 let accels: AccelBinding[] = [];
 
+const ACCEL_KEY_ALIASES: Record<string, string> = {
+  up: "arrowup",
+  down: "arrowdown",
+  left: "arrowleft",
+  right: "arrowright",
+  esc: "escape",
+  return: "enter",
+  plus: "=",
+  space: " ",
+};
+
 function parseAccel(raw: string, run: () => void): AccelBinding | null {
   const parts = raw.split("+");
-  const key = parts[parts.length - 1]?.toLowerCase();
-  if (!key) return null;
+  const rawKey = parts[parts.length - 1]?.toLowerCase();
+  if (!rawKey) return null;
+  const key = ACCEL_KEY_ALIASES[rawKey] ?? rawKey;
   const lower = raw.toLowerCase();
   return {
     ctrl: /(^|\+)ctrl(\+|$)/.test(lower),
@@ -173,7 +186,8 @@ function rebuildAccels() {
   const out: AccelBinding[] = [];
   const walk = (nodes: MenuNode[]) => {
     for (const n of nodes) {
-      if (n.accel && n.clickCode && n.type !== "sep" && n.type !== "sub") {
+      const runnable = Boolean(n.clickCode) || n.role === "togglefullscreen";
+      if (n.accel && runnable && n.type !== "sep" && n.type !== "sub") {
         const binding = parseAccel(n.accel, () => execNode(n));
         if (binding) out.push(binding);
       }
@@ -186,18 +200,12 @@ function rebuildAccels() {
 
 let shortcutsInstalled = false;
 
-const SHIFTED_DIGIT_KEYS: Record<string, string> = {
-  "!": "1",
-  "@": "2",
-  "#": "3",
-  "$": "4",
-  "%": "5",
-  "^": "6",
-  "&": "7",
-  "*": "8",
-  "(": "9",
-  ")": "0",
-};
+function isEditableTarget(target: EventTarget | null): boolean {
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable) return true;
+  const tag = target.tagName;
+  return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT" || Boolean(target.closest(".cm-content, .ProseMirror"));
+}
 
 /** 安装全局快捷键分发（bubble 阶段，晚于应用内已有处理器；被处理过的事件不重复触发）。 */
 export function installMenuShortcuts(): () => void {
@@ -206,8 +214,11 @@ export function installMenuShortcuts(): () => void {
   const handler = (e: KeyboardEvent) => {
     if (e.defaultPrevented || e.repeat) return;
     if ((e.target as HTMLElement | null)?.dataset?.shortcutRecorder === "true") return;
-    const rawKey = e.key === "Process" ? (/^Digit([0-9])$/.exec(e.code)?.[1] ?? e.key) : e.key;
-    const key = (SHIFTED_DIGIT_KEYS[rawKey] ?? rawKey).toLowerCase();
+    const key = resolveEventKey(e).toLowerCase();
+    const hasModifier = e.ctrlKey || e.shiftKey || e.altKey || e.metaKey;
+    const isFnKey = /^f\d{1,2}$/.test(key);
+    // Home / End 等无修饰编辑导航键在输入框与编辑器内交由原生处理，避免劫持光标
+    if (!hasModifier && !isFnKey && isEditableTarget(e.target)) return;
     for (const a of accels) {
       if (a.ctrl !== e.ctrlKey || a.shift !== e.shiftKey || a.alt !== e.altKey || a.meta !== e.metaKey) continue;
       if (a.key !== key) continue;

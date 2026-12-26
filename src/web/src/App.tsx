@@ -13,13 +13,13 @@ import { useFind } from "@/stores/find";
 import { FilePanel } from "@/components/files/FilePanel";
 import { OutlinePanel } from "@/components/outline/OutlinePanel";
 import { EditorArea } from "@/components/editor/EditorArea";
-import { stylize } from "@/components/editor/editorCommands";
+import { stylize, tableEdit } from "@/components/editor/editorCommands";
 import { ConfirmDialog, Toasts } from "@/components/common";
 import { isTauri, invoke, listen } from "@/bridge/ipc";
 import { installGlobalErrorLogging } from "@/bridge/logger";
 import { fs, pathUtil } from "@/bridge/fs";
 import { toClientPoint, sidebarElementAt, dragSession } from "@/components/files/dragSession";
-import { getShortcutCombo, matchesCombo } from "@/bridge/shortcuts";
+import { IS_MAC, getShortcutCombo, matchesCombo, resolveEventKey } from "@/bridge/shortcuts";
 
 const SettingsPanel = lazy(() => import("@/components/settings/SettingsPanel").then((m) => ({ default: m.SettingsPanel })));
 const QuickOpen = lazy(() => import("@/components/QuickOpen").then((m) => ({ default: m.QuickOpen })));
@@ -136,15 +136,13 @@ export default function App() {
       if (e.defaultPrevented) return;
       // 正在录制快捷键时不触发全局热键
       if ((e.target as HTMLElement | null)?.dataset?.shortcutRecorder === "true") return;
-      const mod = e.metaKey || e.ctrlKey;
+      const mod = IS_MAC ? e.metaKey : e.ctrlKey;
+      const onlyMod = IS_MAC ? e.metaKey && !e.ctrlKey : e.ctrlKey && !e.metaKey;
       const ui = useUi.getState();
       const ws = useWorkspace.getState();
       const hit = (id: string) => matchesCombo(e, getShortcutCombo(id));
-      const digitKey = /^[0-6]$/.test(e.key)
-        ? e.key
-        : e.key === "Process"
-          ? (/^Digit([0-6])$/.exec(e.code)?.[1] ?? "")
-          : "";
+      const key = resolveEventKey(e);
+      const digitKey = /^[0-6]$/.test(key) ? key : "";
 
       if (hit("file.quickOpen")) {
         e.preventDefault();
@@ -158,15 +156,22 @@ export default function App() {
       } else if (hit("edit.find")) {
         e.preventDefault();
         useFind.getState().setOpen(true);
-      } else if (hit("edit.replace") || (mod && (e.key === "h" || e.key === "H"))) {
+      } else if (hit("edit.replace")) {
         e.preventDefault();
         useFind.getState().openReplace();
-      } else if (mod && e.shiftKey && (e.key === "g" || e.key === "G")) {
+      } else if (!IS_MAC && !mod && !e.altKey && e.key === "F3") {
+        // Windows/Linux 对齐 Typora 原版：F3 查找下一个 / Shift+F3 查找上一个
+        e.preventDefault();
+        const f = useFind.getState();
+        if (!f.open) f.setOpen(true);
+        else if (e.shiftKey) f.prev();
+        else f.next();
+      } else if (IS_MAC && onlyMod && e.shiftKey && !e.altKey && (key === "g" || key === "G")) {
         e.preventDefault();
         const f = useFind.getState();
         if (f.open) f.prev();
         else f.setOpen(true);
-      } else if (mod && (e.key === "g" || e.key === "G")) {
+      } else if (IS_MAC && onlyMod && !e.shiftKey && !e.altKey && (key === "g" || key === "G")) {
         e.preventDefault();
         const f = useFind.getState();
         if (f.open) f.next();
@@ -174,18 +179,30 @@ export default function App() {
       } else if (hit("view.toggleChrome")) {
         e.preventDefault();
         ui.toggleChrome();
-      } else if (mod && !e.shiftKey && !e.altKey && digitKey >= "1" && digitKey <= "6") {
-        // ⌘1 ~ ⌘6：对齐 Typora 规范，设为 1 ~ 6 阶标题（绝不与侧边栏按钮冲突）
+      } else if (onlyMod && !e.shiftKey && !e.altKey && key === "\\") {
+        // ⌘\ / Ctrl+\：对齐 Typora 原版清除样式
+        e.preventDefault();
+        stylize.clearFormat();
+      } else if (onlyMod && !e.shiftKey && !e.altKey && digitKey >= "1" && digitKey <= "6") {
+        // ⌘1 ~ ⌘6 / Ctrl+1 ~ Ctrl+6：对齐 Typora 规范，设为 1 ~ 6 阶标题
         e.preventDefault();
         stylize.setHeading(Number(digitKey));
-      } else if (mod && !e.shiftKey && !e.altKey && digitKey === "0") {
-        // ⌘0：对齐 Typora 规范，重置为普通段落
+      } else if (onlyMod && !e.shiftKey && !e.altKey && digitKey === "0") {
+        // ⌘0 / Ctrl+0：对齐 Typora 规范，重置为普通段落
         e.preventDefault();
         stylize.setParagraph();
+      } else if (onlyMod && e.shiftKey && !e.altKey && (key === "0" || (!IS_MAC && key === "9"))) {
+        // ⇧⌘0 / Ctrl+Shift+0 (Win 亦支持 Ctrl+Shift+9)：对齐 Typora 原版实际大小
+        e.preventDefault();
+        ui.setFontSize(16);
+        ui.bumpEditorZoomHud();
       } else if (hit("view.outlinePanel")) {
         e.preventDefault();
         ui.setPanel("outline");
-      } else if (hit("view.filesPanel") || (mod && e.shiftKey && (e.key === "3" || e.key === "#"))) {
+      } else if (
+        hit("view.filesPanel") ||
+        (IS_MAC ? e.ctrlKey && e.metaKey && !e.shiftKey && !e.altKey && key === "3" : onlyMod && e.shiftKey && !e.altKey && key === "3")
+      ) {
         e.preventDefault();
         ui.setPanel("files");
       } else if (hit("view.toggleSidebar")) {
@@ -197,10 +214,15 @@ export default function App() {
       } else if (hit("view.focusMode")) {
         e.preventDefault();
         ui.toggleFocusMode();
-      } else if (hit("nav.back") || (e.altKey && !mod && !e.shiftKey && e.key === "ArrowLeft")) {
+      } else if (hit("view.typewriterMode")) {
+        e.preventDefault();
+        ui.toggleTypewriterMode();
+      } else if (hit("nav.back") && !(e.altKey && !mod && !e.shiftKey && tableEdit.isInTable())) {
+        // 光标在表格内时让位给原版 Alt+← 左移列
         e.preventDefault();
         void ws.goBack();
-      } else if (hit("nav.forward") || (e.altKey && !mod && !e.shiftKey && e.key === "ArrowRight")) {
+      } else if (hit("nav.forward") && !(e.altKey && !mod && !e.shiftKey && tableEdit.isInTable())) {
+        // 光标在表格内时让位给原版 Alt+→ 右移列
         e.preventDefault();
         void ws.goForward();
       } else if (hit("file.reopenClosedTab")) {

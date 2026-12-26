@@ -616,6 +616,12 @@ function pmMove(tablePos: number, table: PMNode, kind: "row" | "col", fromIdx: n
 }
 
 export const tableEdit = {
+  isInTable(): boolean {
+    const inPm = pm((v) => Boolean(ancestor(v, "table")));
+    if (inPm !== undefined) return inPm;
+    const v = cm();
+    return Boolean(v && findTable(v));
+  },
   insertTable() {
     useUi.getState().setTablePickerPos({ x: window.innerWidth / 2, y: Math.max(72, window.innerHeight / 2 - 180) });
   },
