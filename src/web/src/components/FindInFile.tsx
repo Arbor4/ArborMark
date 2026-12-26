@@ -18,6 +18,7 @@ export function FindInFile() {
   const replaceMode = useFind((s) => s.replaceMode);
   const replaceText = useFind((s) => s.replaceText);
   const readonly = useUi((s) => s.readonlyMode);
+  useUi((s) => s.prefs.customShortcuts);
   const { t } = useLang();
   const inputRef = useRef<HTMLInputElement>(null);
   const replaceRef = useRef<HTMLInputElement>(null);

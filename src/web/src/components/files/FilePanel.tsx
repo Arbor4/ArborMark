@@ -36,6 +36,7 @@ import { fs, pathUtil } from "@/bridge/fs";
 import { isTauri, invoke } from "@/bridge/ipc";
 import { ContextMenu, EmptyState, Tooltip, type MenuItem } from "../common";
 import { PanelHeader } from "../layout";
+import { formatShortcutById, getShortcutCombo, matchesCombo } from "@/bridge/shortcuts";
 import { useLang } from "@/bridge/i18n";
 import { FileGlyph, TreeRow } from "./FileTreeRow";
 import {
@@ -216,7 +217,7 @@ export function FilePanel() {
             id: "rename",
             label: t("重命名"),
             icon: <PencilLine size={13} />,
-            shortcut: "F2",
+            shortcut: formatShortcutById("files.rename") || undefined,
             disabled: targets.length > 1,
             run: () => setRenaming(node.path),
           },
@@ -360,10 +361,10 @@ export function FilePanel() {
       const ws = useWorkspace.getState();
       const visible = flattenVisible(ws.tree, ws.expanded);
       const current = visible.findIndex((n) => ws.selected.has(n.path));
-      if (e.key === "F2" && current >= 0) {
+      if (matchesCombo(e.nativeEvent, getShortcutCombo("files.rename")) && current >= 0) {
         e.preventDefault();
         setRenaming(visible[current].path);
-      } else if ((e.key === "Delete" || e.key === "Backspace") && ws.selected.size) {
+      } else if (matchesCombo(e.nativeEvent, getShortcutCombo("files.delete")) && ws.selected.size) {
         e.preventDefault();
         const paths = [...ws.selected];
         trash(paths).then(() => toast(`已删除 ${paths.length} 个项目`, "success"));

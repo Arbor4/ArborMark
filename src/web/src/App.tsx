@@ -13,13 +13,13 @@ import { useFind } from "@/stores/find";
 import { FilePanel } from "@/components/files/FilePanel";
 import { OutlinePanel } from "@/components/outline/OutlinePanel";
 import { EditorArea } from "@/components/editor/EditorArea";
-import { stylize, tableEdit } from "@/components/editor/editorCommands";
+import { selection, stylize, tableEdit, UserOp } from "@/components/editor/editorCommands";
 import { ConfirmDialog, Toasts } from "@/components/common";
 import { isTauri, invoke, listen } from "@/bridge/ipc";
 import { installGlobalErrorLogging } from "@/bridge/logger";
 import { fs, pathUtil } from "@/bridge/fs";
 import { toClientPoint, sidebarElementAt, dragSession } from "@/components/files/dragSession";
-import { IS_MAC, getShortcutCombo, matchesCombo, resolveEventKey } from "@/bridge/shortcuts";
+import { IS_MAC, getShortcutCombo, isShortcutCustomized, matchesCombo, resolveEventKey } from "@/bridge/shortcuts";
 
 const SettingsPanel = lazy(() => import("@/components/settings/SettingsPanel").then((m) => ({ default: m.SettingsPanel })));
 const QuickOpen = lazy(() => import("@/components/QuickOpen").then((m) => ({ default: m.QuickOpen })));
@@ -130,8 +130,22 @@ export default function App() {
   /* 文件内搜索同步（⌘/Ctrl+F） */
   useEffect(() => installFindSync(), []);
 
-  /* 全局快捷键（支持偏好设置自定义快捷键） */
+  /* 全局快捷键（所有偏好设置快捷键均支持实时自定义） */
   useEffect(() => {
+    const isPlainInput = (target: EventTarget | null) => {
+      if (!(target instanceof HTMLElement)) return false;
+      const tag = target.tagName;
+      return tag === "INPUT" || tag === "TEXTAREA" || tag === "SELECT";
+    };
+
+    const toggleFullscreen = async () => {
+      if (!isTauri()) return;
+      const { getCurrentWindow } = await import("@tauri-apps/api/window");
+      const w = getCurrentWindow();
+      const fsOn = await w.isFullscreen().catch(() => false);
+      await w.setFullscreen(!fsOn).catch(() => {});
+    };
+
     const onKey = (e: KeyboardEvent) => {
       if (e.defaultPrevented) return;
       // 正在录制快捷键时不触发全局热键
@@ -142,8 +156,9 @@ export default function App() {
       const ws = useWorkspace.getState();
       const hit = (id: string) => matchesCombo(e, getShortcutCombo(id));
       const key = resolveEventKey(e);
-      const digitKey = /^[0-6]$/.test(key) ? key : "";
+      const inInput = isPlainInput(e.target);
 
+      // 1. 应用与窗口级全局快捷键
       if (hit("file.quickOpen")) {
         e.preventDefault();
         ui.setQuickOpen(!ui.quickOpenOpen);
@@ -159,19 +174,12 @@ export default function App() {
       } else if (hit("edit.replace")) {
         e.preventDefault();
         useFind.getState().openReplace();
-      } else if (!IS_MAC && !mod && !e.altKey && e.key === "F3") {
-        // Windows/Linux 对齐 Typora 原版：F3 查找下一个 / Shift+F3 查找上一个
-        e.preventDefault();
-        const f = useFind.getState();
-        if (!f.open) f.setOpen(true);
-        else if (e.shiftKey) f.prev();
-        else f.next();
-      } else if (IS_MAC && onlyMod && e.shiftKey && !e.altKey && (key === "g" || key === "G")) {
+      } else if (hit("edit.findPrev")) {
         e.preventDefault();
         const f = useFind.getState();
         if (f.open) f.prev();
         else f.setOpen(true);
-      } else if (IS_MAC && onlyMod && !e.shiftKey && !e.altKey && (key === "g" || key === "G")) {
+      } else if (hit("edit.findNext")) {
         e.preventDefault();
         const f = useFind.getState();
         if (f.open) f.next();
@@ -179,30 +187,10 @@ export default function App() {
       } else if (hit("view.toggleChrome")) {
         e.preventDefault();
         ui.toggleChrome();
-      } else if (onlyMod && !e.shiftKey && !e.altKey && key === "\\") {
-        // ⌘\ / Ctrl+\：对齐 Typora 原版清除样式
-        e.preventDefault();
-        stylize.clearFormat();
-      } else if (onlyMod && !e.shiftKey && !e.altKey && digitKey >= "1" && digitKey <= "6") {
-        // ⌘1 ~ ⌘6 / Ctrl+1 ~ Ctrl+6：对齐 Typora 规范，设为 1 ~ 6 阶标题
-        e.preventDefault();
-        stylize.setHeading(Number(digitKey));
-      } else if (onlyMod && !e.shiftKey && !e.altKey && digitKey === "0") {
-        // ⌘0 / Ctrl+0：对齐 Typora 规范，重置为普通段落
-        e.preventDefault();
-        stylize.setParagraph();
-      } else if (onlyMod && e.shiftKey && !e.altKey && (key === "0" || (!IS_MAC && key === "9"))) {
-        // ⇧⌘0 / Ctrl+Shift+0 (Win 亦支持 Ctrl+Shift+9)：对齐 Typora 原版实际大小
-        e.preventDefault();
-        ui.setFontSize(16);
-        ui.bumpEditorZoomHud();
       } else if (hit("view.outlinePanel")) {
         e.preventDefault();
         ui.setPanel("outline");
-      } else if (
-        hit("view.filesPanel") ||
-        (IS_MAC ? e.ctrlKey && e.metaKey && !e.shiftKey && !e.altKey && key === "3" : onlyMod && e.shiftKey && !e.altKey && key === "3")
-      ) {
+      } else if (hit("view.filesPanel") || hit("view.fileTreePanel")) {
         e.preventDefault();
         ui.setPanel("files");
       } else if (hit("view.toggleSidebar")) {
@@ -217,6 +205,24 @@ export default function App() {
       } else if (hit("view.typewriterMode")) {
         e.preventDefault();
         ui.toggleTypewriterMode();
+      } else if (
+        hit("view.actualSize") ||
+        (!IS_MAC && !isShortcutCustomized("view.actualSize") && onlyMod && e.shiftKey && !e.altKey && key === "9")
+      ) {
+        e.preventDefault();
+        ui.setFontSize(16);
+        ui.bumpEditorZoomHud();
+      } else if (hit("view.zoomIn")) {
+        e.preventDefault();
+        ui.setFontSize(Math.min(MAX_EDITOR_FONT_SIZE, ui.fontSize + 1));
+        ui.bumpEditorZoomHud();
+      } else if (hit("view.zoomOut")) {
+        e.preventDefault();
+        ui.setFontSize(Math.max(MIN_EDITOR_FONT_SIZE, ui.fontSize - 1));
+        ui.bumpEditorZoomHud();
+      } else if (hit("view.fullscreen")) {
+        e.preventDefault();
+        void toggleFullscreen();
       } else if (hit("nav.back") && !(e.altKey && !mod && !e.shiftKey && tableEdit.isInTable())) {
         // 光标在表格内时让位给原版 Alt+← 左移列
         e.preventDefault();
@@ -239,14 +245,66 @@ export default function App() {
         fs.openFolderDialog().then((r) => {
           if (!r.canceled && r.filePaths[0]) ws.openFolder(r.filePaths[0]);
         });
+      } else if (hit("file.saveAs")) {
+        e.preventDefault();
+        window.ClientCommand?.saveAs?.();
       } else if (hit("file.save")) {
         e.preventDefault();
         ws.save({ force: true }).then((ok) => ok && ui.toast("已保存", "success"));
+      } else if (hit("file.exportLast")) {
+        e.preventDefault();
+        window.ClientCommand?.exportLast?.(false);
+      } else if (hit("file.print")) {
+        e.preventDefault();
+        window.ClientCommand?.print?.();
       } else if (e.key === "Escape") {
         if (useFind.getState().open) useFind.getState().close();
         else if (ui.globalSearchOpen) ui.setGlobalSearch(false);
         else if (ui.quickOpenOpen) ui.setQuickOpen(false);
         else if (ui.settingsOpen) ui.closeSettings();
+      } else if (!inInput) {
+        // 2. 编辑器排版 / 格式 / 选区快捷键（普通输入框内不劫持）
+        if (hit("paragraph.h1")) { e.preventDefault(); stylize.setHeading(1); }
+        else if (hit("paragraph.h2")) { e.preventDefault(); stylize.setHeading(2); }
+        else if (hit("paragraph.h3")) { e.preventDefault(); stylize.setHeading(3); }
+        else if (hit("paragraph.h4")) { e.preventDefault(); stylize.setHeading(4); }
+        else if (hit("paragraph.h5")) { e.preventDefault(); stylize.setHeading(5); }
+        else if (hit("paragraph.h6")) { e.preventDefault(); stylize.setHeading(6); }
+        else if (hit("paragraph.normal")) { e.preventDefault(); stylize.setParagraph(); }
+        else if (hit("paragraph.incHeading")) { e.preventDefault(); stylize.increaseHeadingLevel(); }
+        else if (hit("paragraph.decHeading")) { e.preventDefault(); stylize.decreaseHeadingLevel(); }
+        else if (hit("paragraph.table")) { e.preventDefault(); tableEdit.insertTable(); }
+        else if (hit("paragraph.codeBlock")) { e.preventDefault(); stylize.toggleFences(); }
+        else if (hit("paragraph.mathBlock")) { e.preventDefault(); stylize.toggleMathBlock(); }
+        else if (hit("paragraph.quote")) { e.preventDefault(); stylize.toggleIndent("blockquote"); }
+        else if (hit("paragraph.orderedList")) { e.preventDefault(); stylize.toggleIndent("ol"); }
+        else if (hit("paragraph.unorderedList")) { e.preventDefault(); stylize.toggleIndent("ul"); }
+        else if (hit("paragraph.taskList")) { e.preventDefault(); stylize.toggleIndent("tasklist"); }
+        else if (hit("paragraph.indent")) { e.preventDefault(); UserOp.moreIndent(); }
+        else if (hit("paragraph.outdent")) { e.preventDefault(); UserOp.lessIndent(); }
+        else if (hit("format.strong")) { e.preventDefault(); stylize.toggleStyle("strong"); }
+        else if (hit("format.emphasis")) { e.preventDefault(); stylize.toggleStyle("em"); }
+        else if (hit("format.underline")) { e.preventDefault(); stylize.toggleStyle("underline"); }
+        else if (hit("format.code")) { e.preventDefault(); stylize.toggleStyle("code"); }
+        else if (hit("format.strike")) { e.preventDefault(); stylize.toggleStyle("del"); }
+        else if (hit("format.link")) { e.preventDefault(); stylize.toggleStyle("link"); }
+        else if (hit("format.image")) { e.preventDefault(); stylize.toggleStyle("image"); }
+        else if (hit("format.clear")) { e.preventDefault(); stylize.clearFormat(); }
+        else if (hit("edit.copyAsMarkdown")) { e.preventDefault(); window.ClientCommand?.copyAsMarkdown?.(); }
+        else if (hit("edit.pasteAsPlain")) { e.preventDefault(); window.ClientCommand?.pasteAsPlain?.(); }
+        else if (hit("edit.selectLine")) { e.preventDefault(); selection.selectSentence(); }
+        else if (hit("edit.selectStyled")) { e.preventDefault(); selection.selectStyledScope(); }
+        else if (hit("edit.selectWord")) { e.preventDefault(); selection.selectWord(); }
+        else if (hit("edit.selectBlock")) { e.preventDefault(); selection.selectParagraphOrBlock(); }
+        else if (hit("edit.deleteWord")) { e.preventDefault(); window.ClientCommand?.deleteWord?.(); }
+        else if (hit("edit.deleteLine")) { e.preventDefault(); window.ClientCommand?.deleteLine?.(); }
+        else if (hit("edit.deleteStyled")) { e.preventDefault(); window.ClientCommand?.deleteScope?.(); }
+        else if (hit("edit.deleteBlock")) { e.preventDefault(); window.ClientCommand?.deleteBlock?.(); }
+        else if (hit("edit.jumpTop")) { e.preventDefault(); selection.jumpTop(); }
+        else if (hit("edit.jumpSelection")) { e.preventDefault(); selection.jumpToSelection(); }
+        else if (hit("edit.jumpBottom")) { e.preventDefault(); selection.jumpBottom(); }
+        else if (hit("edit.undo")) { e.preventDefault(); window.ClientCommand?.undo?.(); }
+        else if (hit("edit.redo")) { e.preventDefault(); window.ClientCommand?.redo?.(); }
       }
     };
     // 挂在 document 上（冒泡阶段早于 window 上的 menuModel 兜底分发），避免子组件菜单快捷键与 App 重复触发

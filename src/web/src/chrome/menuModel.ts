@@ -6,7 +6,8 @@
  * 执行条目（clickCode 直接本地执行，role 映射到窗口/剪贴板操作）、全局快捷键表。
  */
 import { invoke } from "@/bridge/ipc";
-import { resolveEventKey } from "@/bridge/shortcuts";
+import { comboToWinAccel, getShortcutByMenuId, getShortcutCombo, resolveEventKey } from "@/bridge/shortcuts";
+import { useUi } from "@/stores/ui";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 
 export type MenuNodeType = "item" | "check" | "sep" | "sub" | "role";
@@ -49,12 +50,16 @@ export async function loadMenuTree(): Promise<MenuNode[]> {
 }
 
 function applyOverlay(nodes: MenuNode[]): MenuNode[] {
-  if (overlay.size === 0) return nodes;
   return nodes.map((n) => {
     const o = n.id ? overlay.get(n.id) : undefined;
+    const shortcutDef = n.id ? getShortcutByMenuId(n.id) : undefined;
     const copy: MenuNode = { ...n };
     if (o?.checked !== undefined) copy.checked = o.checked;
     if (o?.enabled !== undefined) copy.enabled = o.enabled;
+    if (shortcutDef) {
+      const accel = comboToWinAccel(getShortcutCombo(shortcutDef.id));
+      copy.accel = accel || undefined;
+    }
     if (n.items) copy.items = applyOverlay(n.items);
     return copy;
   });
@@ -67,6 +72,13 @@ export function menuTree(): MenuNode[] {
 // 渲染层的 JSBridge.menu.update 会广播到这里（Windows 没有原生菜单可更新，
 // 状态叠加在内存里由 HTML 菜单呈现）。
 if (typeof window !== "undefined") {
+  let lastCustomShortcuts = useUi.getState().prefs.customShortcuts;
+  useUi.subscribe((s) => {
+    if (s.prefs.customShortcuts !== lastCustomShortcuts) {
+      lastCustomShortcuts = s.prefs.customShortcuts;
+      bump();
+    }
+  });
   window.addEventListener("am-menu-update", (event) => {
     const detail = (event as CustomEvent).detail as
       | Record<string, { state?: boolean; enabled?: boolean }>
@@ -194,7 +206,7 @@ function rebuildAccels() {
       if (n.items) walk(n.items);
     }
   };
-  walk(tree);
+  walk(applyOverlay(tree));
   accels = out;
 }
 

@@ -9,7 +9,14 @@
  */
 import { useEffect, useRef } from "react";
 import { Editor, rootCtx, defaultValueCtx, editorViewCtx, serializerCtx, remarkStringifyOptionsCtx } from "@milkdown/core";
-import { commonmark, inlineCodeKeymap, remarkPreserveEmptyLinePlugin } from "@milkdown/preset-commonmark";
+import {
+  commonmark,
+  emphasisKeymap,
+  inlineCodeKeymap,
+  listItemKeymap,
+  remarkPreserveEmptyLinePlugin,
+  strongKeymap,
+} from "@milkdown/preset-commonmark";
 import { gfm, remarkGFMPlugin, strikethroughKeymap } from "@milkdown/preset-gfm";
 import { listener, listenerCtx } from "@milkdown/plugin-listener";
 import { history } from "@milkdown/plugin-history";
@@ -40,7 +47,6 @@ import { taskListNodeView } from "./milkdownTaskList";
 import { listBehaviorPlugin } from "./milkdownList";
 import { useWorkspace } from "@/stores/workspace";
 import { useUi, EDITOR_WIDTHS } from "@/stores/ui";
-import { IS_MAC } from "@/bridge/shortcuts";
 import { t } from "@/bridge/i18n";
 import { diagLog } from "@/bridge/logger";
 import { setActiveEditor, registerEditorFlusher, onUserEdit, isProgrammaticFocusScrollAllowed } from "../activeEditor";
@@ -349,12 +355,17 @@ export function MilkdownEditor() {
           tablePipeAlign: true,
           stringLength: eastAsianWidth,
         });
-        // 对齐 Typora 原版行内代码 / 删除线快捷键，释放 Mod-e 给「选中当前格式文本」
-        ctx.set(inlineCodeKeymap.key, {
-          ToggleInlineCode: { shortcuts: "Mod-Shift-`" },
-        });
-        ctx.set(strikethroughKeymap.key, {
-          ToggleStrikethrough: { shortcuts: IS_MAC ? "Ctrl-Shift-`" : "Alt-Shift-5" },
+        // 行内样式与列表缩进组合键统一交由全局 App.tsx 快捷键系统分发，
+        // 保证偏好设置修改后立即生效且旧默认键不再残留（仅保留 Tab / Shift-Tab 列表缩进）。
+        ctx.set(strongKeymap.key, { ToggleBold: { shortcuts: [] } });
+        ctx.set(emphasisKeymap.key, { ToggleEmphasis: { shortcuts: [] } });
+        ctx.set(inlineCodeKeymap.key, { ToggleInlineCode: { shortcuts: [] } });
+        ctx.set(strikethroughKeymap.key, { ToggleStrikethrough: { shortcuts: [] } });
+        ctx.set(listItemKeymap.key, {
+          NextListItem: { shortcuts: "Enter" },
+          SinkListItem: { shortcuts: "Tab" },
+          LiftListItem: { shortcuts: "Shift-Tab" },
+          LiftFirstListItem: { shortcuts: ["Backspace", "Delete"] },
         });
         // 内联公式 $...$ 开关（块级 $$ 始终支持）。
         ctx.set(remarkMathPlugin.options.key as never, { singleDollarTextMath: enabled("enableInlineMath") });

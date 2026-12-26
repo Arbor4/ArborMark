@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useMemo } from "react";
 import {
   PenLine,
   TreePine,
@@ -14,6 +14,9 @@ import {
   ArrowUpCircle,
   Loader2,
   CheckCircle2,
+  Search,
+  X,
+  AlertTriangle,
 } from "lucide-react";
 import { useUi } from "@/stores/ui";
 import { useUpdater } from "@/stores/updater";
@@ -21,8 +24,14 @@ import { exportSettings, pickAndImportSettings } from "@/bridge/settingsTransfer
 import { CURRENT_VERSION, formatBytes } from "@/bridge/updater";
 import { readConfig, writeConfig, defaultConfig, type WebSearchConfig } from "@/bridge/webSearch";
 import {
+  IS_MAC,
   SHORTCUT_DEFS,
+  SHORTCUT_GROUPS,
+  type ShortcutGroup,
+  countCustomizedShortcuts,
+  findShortcutConflicts,
   getShortcutCombo,
+  isShortcutCustomized,
   setShortcutCombo,
   resetAllShortcuts,
   eventToCombo,
@@ -289,131 +298,243 @@ export function GeneralSettings() {
 
 export function ShortcutSettings() {
   const { t } = useLang();
-  const isMac = typeof navigator !== "undefined" && /Macintosh|Mac OS X/.test(navigator.userAgent);
-  useUi((s) => s.prefs.customShortcuts);
+  const isMac = IS_MAC;
+  const customShortcutsRaw = useUi((s) => s.prefs.customShortcuts);
   const [recordingId, setRecordingId] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [activeGroup, setActiveGroup] = useState<"all" | "customized" | ShortcutGroup>("all");
 
-  const customGroups = ["文件", "视图", "编辑", "导航"].map((group) => ({
-    title: t(group),
-    items: SHORTCUT_DEFS.filter((d) => d.group === group),
-  }));
+  const customizedCount = useMemo(() => {
+    void customShortcutsRaw;
+    return countCustomizedShortcuts();
+  }, [customShortcutsRaw]);
 
-  const staticGroups: { title: string; items: [string, string][] }[] = [
-    {
-      title: t("段落与标题"),
-      items: [
-        ["一阶 ~ 六阶标题", isMac ? "⌘1 ~ ⌘6" : "Ctrl+1 ~ 6"],
-        ["普通段落", isMac ? "⌘0" : "Ctrl+0"],
-        ["提升 / 降低标题级别", isMac ? "⌘= / ⌘-" : "Ctrl+= / Ctrl+-"],
-        ["代码块 / 公式块", isMac ? "⌥⌘C / ⌥⌘B" : "Ctrl+Shift+K / Ctrl+Shift+M"],
-        ["引用 / 表格", isMac ? "⌥⌘Q / ⌥⌘T" : "Ctrl+Shift+Q / Ctrl+T"],
-        ["有序 / 无序 / 任务列表", isMac ? "⌥⌘O / ⌥⌘U / ⌥⌘X" : "Ctrl+Shift+[ / ] / X"],
-      ],
-    },
-    {
-      title: t("编辑（编辑器内置）"),
-      items: [
-        ["加粗 / 斜体 / 下划线", isMac ? "⌘B / ⌘I / ⌘U" : "Ctrl+B / I / U"],
-        ["行内代码 / 删除线", isMac ? "⇧⌘` / ⌃⇧`" : "Ctrl+Shift+` / Alt+Shift+5"],
-        ["超链接 / 插入图片 / 清除样式", isMac ? "⌘K / ⌃⌘I / ⌘\\" : "Ctrl+K / Ctrl+Shift+I / Ctrl+\\"],
-        ["撤销 / 重做", isMac ? "⌘Z / ⇧⌘Z" : "Ctrl+Z / Ctrl+Y"],
-      ],
-    },
-    {
-      title: t("文件树"),
-      items: [
-        ["重命名", "F2"],
-        ["删除所选", isMac ? "⌫" : "Delete"],
-        ["连选 / 多选", isMac ? "Shift 点击 / ⌘点击" : "Shift 点击 / Ctrl 点击"],
-        ["移动文件", "拖拽到目标文件夹"],
-      ],
-    },
-  ];
+  const filteredGroups = useMemo(() => {
+    void customShortcutsRaw;
+    const q = query.trim().toLowerCase();
+    const groups = activeGroup === "all" || activeGroup === "customized" ? SHORTCUT_GROUPS : [activeGroup];
+    return groups
+      .map((group) => {
+        const items = SHORTCUT_DEFS.filter((def) => {
+          if (def.group !== group) return false;
+          if (activeGroup === "customized" && !isShortcutCustomized(def.id)) return false;
+          if (!q) return true;
+          const combo = getShortcutCombo(def.id);
+          const formatted = formatCombo(combo, isMac).toLowerCase();
+          const label = t(def.label).toLowerCase();
+          const groupLabel = t(def.group).toLowerCase();
+          return (
+            label.includes(q) ||
+            def.label.toLowerCase().includes(q) ||
+            groupLabel.includes(q) ||
+            combo.toLowerCase().includes(q) ||
+            formatted.includes(q)
+          );
+        });
+        return { group, title: t(group), items };
+      })
+      .filter((g) => g.items.length > 0);
+  }, [activeGroup, customShortcutsRaw, isMac, query, t]);
+
+  const singleColumn = filteredGroups.length === 1;
 
   return (
     <div>
-      <div className="mb-4 flex items-center justify-between gap-2 rounded-md bg-hover px-3 py-2">
-        <p className="text-[11.5px] text-ink-secondary">{t("点击任意全局快捷键按钮即可重新录制组合键（Esc 取消）")}</p>
+      {/* 顶部工具栏：搜索 + 全部恢复默认 */}
+      <div className="mb-3 flex flex-wrap items-center gap-2">
+        <div className="relative min-w-[200px] flex-1">
+          <Search size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted" />
+          <input
+            type="text"
+            value={query}
+            onChange={(e) => setQuery(e.target.value)}
+            placeholder={t("搜索命令名称或组合键…")}
+            className="h-8 w-full rounded-md border border-line bg-field pl-8 pr-7 text-[12px] text-ink outline-none placeholder:text-ink-muted focus:border-accent"
+          />
+          {query && (
+            <button
+              type="button"
+              aria-label={t("清空搜索")}
+              onClick={() => setQuery("")}
+              className="absolute right-2 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink"
+            >
+              <X size={12} />
+            </button>
+          )}
+        </div>
         <button
           type="button"
+          disabled={customizedCount === 0}
           onClick={() => {
             resetAllShortcuts();
             setRecordingId(null);
+            if (activeGroup === "customized") setActiveGroup("all");
             useUi.getState().toast(t("已恢复默认快捷键"), "success");
           }}
-          className="flex h-7 shrink-0 items-center gap-1 rounded-md border border-line bg-elevated px-2.5 text-[11.5px] text-ink-secondary hover:bg-hover hover:text-ink"
+          className="flex h-8 shrink-0 items-center gap-1.5 rounded-md border border-line bg-elevated px-2.5 text-[11.5px] text-ink-secondary transition-colors hover:bg-hover hover:text-ink disabled:cursor-not-allowed disabled:opacity-45"
         >
-          <RotateCcw size={12} /> {t("恢复默认")}
+          <RotateCcw size={12} />
+          <span>{t("恢复默认")}</span>
+          {customizedCount > 0 && (
+            <span className="rounded-full bg-accent-soft px-1.5 py-0.2 text-[10px] font-medium text-accent">
+              {customizedCount}
+            </span>
+          )}
         </button>
       </div>
-      <div className="grid grid-cols-2 gap-x-6">
-        {customGroups.map((g) => (
-          <Section key={g.title} title={g.title}>
-            {g.items.map((def) => {
-              const isRecording = recordingId === def.id;
-              const combo = getShortcutCombo(def.id);
-              const isEdited = combo !== def.defaultCombo;
-              return (
-                <div key={def.id} className="flex items-center justify-between gap-2 border-b border-line py-2 last:border-0">
-                  <span className="truncate text-[12px] text-ink-secondary">{t(def.label)}</span>
-                  <div className="flex shrink-0 items-center gap-1">
-                    {isEdited && (
+
+      {/* 分类筛选标签 */}
+      <div className="mb-3 flex flex-wrap items-center gap-1.5">
+        {(["all", ...SHORTCUT_GROUPS] as const).map((g) => {
+          const active = activeGroup === g;
+          const label = g === "all" ? t("全部") : t(g);
+          return (
+            <button
+              key={g}
+              type="button"
+              onClick={() => setActiveGroup(g)}
+              className={`rounded-md px-2.5 py-1 text-[11.5px] transition-colors ${
+                active
+                  ? "bg-accent-soft font-medium text-accent"
+                  : "bg-hover/60 text-ink-secondary hover:bg-hover hover:text-ink"
+              }`}
+            >
+              {label}
+            </button>
+          );
+        })}
+        {customizedCount > 0 && (
+          <button
+            type="button"
+            onClick={() => setActiveGroup("customized")}
+            className={`rounded-md px-2.5 py-1 text-[11.5px] transition-colors ${
+              activeGroup === "customized"
+                ? "bg-accent-soft font-medium text-accent"
+                : "bg-hover/60 text-ink-secondary hover:bg-hover hover:text-ink"
+            }`}
+          >
+            {t("已自定义")} ({customizedCount})
+          </button>
+        )}
+      </div>
+
+      {/* 操作提示 */}
+      <p className="mb-3.5 rounded-md bg-hover/70 px-3 py-1.5 text-[11.5px] text-ink-secondary">
+        {t("点击任意快捷键按钮录制新组合键（Esc 取消 · 点 × 解绑 · 点 ↺ 恢复默认）")}
+      </p>
+
+      {/* 全部可编辑快捷键分组 */}
+      {filteredGroups.length === 0 ? (
+        <div className="rounded-lg border border-dashed border-line py-10 text-center text-[12px] text-ink-muted">
+          {t("没有匹配的快捷键")}
+        </div>
+      ) : (
+        <div className={singleColumn ? "grid grid-cols-1" : "grid grid-cols-1 gap-x-6 md:grid-cols-2"}>
+          {filteredGroups.map((g) => (
+            <Section key={g.group} title={`${g.title} (${g.items.length})`}>
+              {g.items.map((def) => {
+                const isRecording = recordingId === def.id;
+                const combo = getShortcutCombo(def.id);
+                const isEdited = isShortcutCustomized(def.id);
+                const conflicts = combo ? findShortcutConflicts(combo, def.id) : [];
+                const conflictNames = conflicts.map((c) => t(c.label)).join("、");
+                return (
+                  <div
+                    key={def.id}
+                    className="group flex items-center justify-between gap-2 border-b border-line py-2 last:border-0"
+                  >
+                    <div className="flex min-w-0 items-center gap-1.5">
+                      <span className="truncate text-[12px] text-ink-secondary" title={t(def.label)}>
+                        {t(def.label)}
+                      </span>
+                      {isEdited && (
+                        <span
+                          className="h-1.5 w-1.5 shrink-0 rounded-full bg-accent"
+                          title={t("已自定义")}
+                        />
+                      )}
+                      {conflicts.length > 0 && (
+                        <span
+                          className="inline-flex shrink-0 items-center gap-0.5 text-[10.5px] text-warn"
+                          title={`与「${conflictNames}」快捷键冲突`}
+                        >
+                          <AlertTriangle size={11} />
+                        </span>
+                      )}
+                    </div>
+                    <div className="flex shrink-0 items-center gap-1">
+                      {isEdited && !isRecording && (
+                        <button
+                          type="button"
+                          title={t("恢复默认")}
+                          aria-label={`${t("恢复默认")} ${t(def.label)}`}
+                          onClick={() => setShortcutCombo(def.id, null)}
+                          className="flex h-5 w-5 items-center justify-center rounded text-ink-muted transition-colors hover:bg-hover hover:text-ink"
+                        >
+                          <RotateCcw size={11} />
+                        </button>
+                      )}
+                      {combo && !isRecording && (
+                        <button
+                          type="button"
+                          title={t("清空快捷键")}
+                          aria-label={`${t("清空快捷键")} ${t(def.label)}`}
+                          onClick={() => setShortcutCombo(def.id, "")}
+                          className="flex h-5 w-5 items-center justify-center rounded text-ink-muted opacity-0 transition-opacity hover:bg-hover hover:text-ink group-hover:opacity-100 focus:opacity-100"
+                        >
+                          <X size={11} />
+                        </button>
+                      )}
                       <button
                         type="button"
-                        title={t("恢复默认")}
-                        aria-label={`${t("恢复默认")} ${t(def.label)}`}
-                        onClick={() => setShortcutCombo(def.id, null)}
-                        className="text-ink-muted hover:text-ink"
+                        data-shortcut-recorder="true"
+                        onClick={() => setRecordingId(isRecording ? null : def.id)}
+                        onBlur={() => setRecordingId(null)}
+                        onKeyDown={(e) => {
+                          if (!isRecording) return;
+                          e.preventDefault();
+                          e.stopPropagation();
+                          if (e.key === "Escape") {
+                            setRecordingId(null);
+                            return;
+                          }
+                          const next = eventToCombo(e.nativeEvent);
+                          if (next) {
+                            const hitConflicts = findShortcutConflicts(next, def.id);
+                            setShortcutCombo(def.id, next);
+                            setRecordingId(null);
+                            if (hitConflicts.length > 0) {
+                              const names = hitConflicts.map((c) => t(c.label)).join("、");
+                              useUi.getState().toast(`与「${names}」快捷键冲突`, "warning");
+                            }
+                          }
+                        }}
+                        className={`min-w-[66px] rounded border px-2 py-0.5 text-center font-mono text-[10.5px] transition-colors ${
+                          isRecording
+                            ? "border-accent bg-accent-soft text-accent"
+                            : conflicts.length > 0
+                              ? "border-warn/60 bg-field text-warn hover:border-warn"
+                              : !combo
+                                ? "border-dashed border-line bg-field/60 text-ink-muted hover:border-accent hover:text-ink"
+                                : isEdited
+                                  ? "border-accent/50 bg-accent-soft/40 text-ink hover:border-accent"
+                                  : "border-line bg-field text-ink hover:border-accent"
+                        }`}
                       >
-                        <RotateCcw size={11} />
+                        {isRecording ? t("按下快捷键…") : combo ? formatCombo(combo, isMac) : t("未设置")}
                       </button>
-                    )}
-                    <button
-                      type="button"
-                      data-shortcut-recorder="true"
-                      onClick={() => setRecordingId(isRecording ? null : def.id)}
-                      onBlur={() => setRecordingId(null)}
-                      onKeyDown={(e) => {
-                        if (!isRecording) return;
-                        e.preventDefault();
-                        e.stopPropagation();
-                        if (e.key === "Escape") {
-                          setRecordingId(null);
-                          return;
-                        }
-                        const next = eventToCombo(e.nativeEvent);
-                        if (next) {
-                          setShortcutCombo(def.id, next);
-                          setRecordingId(null);
-                        }
-                      }}
-                      className={`rounded border px-2 py-0.5 font-mono text-[10.5px] transition-colors ${
-                        isRecording
-                          ? "border-accent bg-accent-soft text-accent"
-                          : "border-line bg-field text-ink hover:border-accent"
-                      }`}
-                    >
-                      {isRecording ? t("按下快捷键…") : formatCombo(combo, isMac)}
-                    </button>
+                    </div>
                   </div>
-                </div>
-              );
-            })}
-          </Section>
-        ))}
-        {staticGroups.map((g) => (
-          <Section key={g.title} title={g.title}>
-            {g.items.map(([label, keys]) => (
-              <div key={label} className="flex items-center justify-between border-b border-line py-2 last:border-0">
-                <span className="text-[12px] text-ink-secondary">{t(label)}</span>
-                <kbd className="rounded border border-line bg-field px-1.5 py-0.5 font-mono text-[10.5px] text-ink">
-                  {t(keys)}
-                </kbd>
-              </div>
-            ))}
-          </Section>
-        ))}
-      </div>
+                );
+              })}
+            </Section>
+          ))}
+        </div>
+      )}
+
+      <p className="mt-3 text-[11px] text-ink-muted">
+        {t("文件树鼠标操作")}：{isMac ? "Shift 点击连选 · ⌘ 点击多选 · 拖拽移动文件" : "Shift 点击连选 · Ctrl 点击多选 · 拖拽移动文件"}
+      </p>
     </div>
   );
 }
