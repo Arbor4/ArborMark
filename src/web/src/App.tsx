@@ -133,12 +133,18 @@ export default function App() {
   /* 全局快捷键（支持偏好设置自定义快捷键） */
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
+      if (e.defaultPrevented) return;
       // 正在录制快捷键时不触发全局热键
       if ((e.target as HTMLElement | null)?.dataset?.shortcutRecorder === "true") return;
       const mod = e.metaKey || e.ctrlKey;
       const ui = useUi.getState();
       const ws = useWorkspace.getState();
       const hit = (id: string) => matchesCombo(e, getShortcutCombo(id));
+      const digitKey = /^[0-6]$/.test(e.key)
+        ? e.key
+        : e.key === "Process"
+          ? (/^Digit([0-6])$/.exec(e.code)?.[1] ?? "")
+          : "";
 
       if (hit("file.quickOpen")) {
         e.preventDefault();
@@ -168,11 +174,11 @@ export default function App() {
       } else if (hit("view.toggleChrome")) {
         e.preventDefault();
         ui.toggleChrome();
-      } else if (mod && !e.shiftKey && !e.altKey && ["1", "2", "3", "4", "5", "6"].includes(e.key)) {
+      } else if (mod && !e.shiftKey && !e.altKey && digitKey >= "1" && digitKey <= "6") {
         // ⌘1 ~ ⌘6：对齐 Typora 规范，设为 1 ~ 6 阶标题（绝不与侧边栏按钮冲突）
         e.preventDefault();
-        stylize.setHeading(Number(e.key));
-      } else if (mod && !e.shiftKey && !e.altKey && e.key === "0") {
+        stylize.setHeading(Number(digitKey));
+      } else if (mod && !e.shiftKey && !e.altKey && digitKey === "0") {
         // ⌘0：对齐 Typora 规范，重置为普通段落
         e.preventDefault();
         stylize.setParagraph();
@@ -221,7 +227,8 @@ export default function App() {
         else if (ui.settingsOpen) ui.closeSettings();
       }
     };
-    window.addEventListener("keydown", onKey);
+    // 挂在 document 上（冒泡阶段早于 window 上的 menuModel 兜底分发），避免子组件菜单快捷键与 App 重复触发
+    document.addEventListener("keydown", onKey);
     const onMouseUp = (e: MouseEvent) => {
       if (e.button === 3) {
         e.preventDefault();
@@ -233,7 +240,7 @@ export default function App() {
     };
     window.addEventListener("mouseup", onMouseUp);
     return () => {
-      window.removeEventListener("keydown", onKey);
+      document.removeEventListener("keydown", onKey);
       window.removeEventListener("mouseup", onMouseUp);
     };
   }, []);

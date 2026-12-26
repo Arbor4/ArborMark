@@ -186,17 +186,33 @@ function rebuildAccels() {
 
 let shortcutsInstalled = false;
 
+const SHIFTED_DIGIT_KEYS: Record<string, string> = {
+  "!": "1",
+  "@": "2",
+  "#": "3",
+  "$": "4",
+  "%": "5",
+  "^": "6",
+  "&": "7",
+  "*": "8",
+  "(": "9",
+  ")": "0",
+};
+
 /** 安装全局快捷键分发（bubble 阶段，晚于应用内已有处理器；被处理过的事件不重复触发）。 */
 export function installMenuShortcuts(): () => void {
   if (shortcutsInstalled) return () => {};
   shortcutsInstalled = true;
   const handler = (e: KeyboardEvent) => {
     if (e.defaultPrevented || e.repeat) return;
-    const key = e.key.toLowerCase();
+    if ((e.target as HTMLElement | null)?.dataset?.shortcutRecorder === "true") return;
+    const rawKey = e.key === "Process" ? (/^Digit([0-9])$/.exec(e.code)?.[1] ?? e.key) : e.key;
+    const key = (SHIFTED_DIGIT_KEYS[rawKey] ?? rawKey).toLowerCase();
     for (const a of accels) {
       if (a.ctrl !== e.ctrlKey || a.shift !== e.shiftKey || a.alt !== e.altKey || a.meta !== e.metaKey) continue;
       if (a.key !== key) continue;
       e.preventDefault();
+      e.stopPropagation();
       a.run();
       return;
     }

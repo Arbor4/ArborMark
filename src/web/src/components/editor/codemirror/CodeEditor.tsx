@@ -4,7 +4,7 @@ import {
   EditorView, keymap, lineNumbers, highlightActiveLine, highlightActiveLineGutter,
   highlightSpecialChars, drawSelection, dropCursor, rectangularSelection, crosshairCursor,
 } from "@codemirror/view";
-import { defaultKeymap, history, historyKeymap, indentWithTab } from "@codemirror/commands";
+import { defaultKeymap, toggleComment, history, historyKeymap, indentWithTab } from "@codemirror/commands";
 import {
   bracketMatching, foldGutter, foldKeymap, indentOnInput, indentUnit,
   syntaxHighlighting, HighlightStyle, ensureSyntaxTree, syntaxTreeAvailable,
@@ -196,7 +196,23 @@ export function CodeEditor() {
           pairComp.current.of(pairExtensions(initUi.prefs)),
           readonlyComp.current.of(EditorState.readOnly.of(initUi.readonlyMode)),
           // 搜索统一走应用内 FindInFile（顶部悬浮）：不含 searchKeymap，避免 CM6 底部搜索面板重复
-          keymap.of([...closeBracketsKeymap, ...defaultKeymap, ...historyKeymap, ...foldKeymap, ...completionKeymap, indentWithTab]),
+          // Markdown 源码态保留 Mod-/ 给应用内切换「编辑 / 源码」视图，仅代码文件执行注释切换
+          keymap.of([
+            ...closeBracketsKeymap,
+            ...defaultKeymap.filter((b) => b.key !== "Mod-/"),
+            {
+              key: "Mod-/",
+              run: (v) => {
+                const name = useWorkspace.getState().activePath?.split(/[/\\]/).pop() ?? "";
+                if (isMarkdownFile(name)) return false;
+                return toggleComment(v);
+              },
+            },
+            ...historyKeymap,
+            ...foldKeymap,
+            ...completionKeymap,
+            indentWithTab,
+          ]),
           langComp.current.of([]),
           EditorView.updateListener.of((u) => {
             if (u.docChanged && !applyingExternal.current) useWorkspace.getState().setContent(u.state.doc.toString());

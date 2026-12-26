@@ -261,10 +261,10 @@ export const stylize = {
   },
   setHeading(level: number) {
     if (pmDo((v, schema) => {
-      const b = topBlock(v);
+      const parent = v.state.selection.$from.parent;
       const node = schema.nodes.heading;
       if (!node) return false;
-      if (b && b.node.type === node && b.node.attrs.level === level) return run(setBlockType(schema.nodes.paragraph))(v);
+      if (parent.type === node && parent.attrs.level === level) return run(setBlockType(schema.nodes.paragraph))(v);
       return run(setBlockType(node, { level }))(v);
     })) return;
     const v = cm(); if (!v) return;
