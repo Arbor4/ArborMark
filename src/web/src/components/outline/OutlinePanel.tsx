@@ -133,14 +133,17 @@ export function OutlinePanel() {
             useUi.getState().setOutlineActive(key);
             jumpToHeading(node.item.line, node.item.text, node.item.level, node.occurrence);
           }}
-          className={`group flex w-full cursor-pointer items-center gap-0.5 rounded-md py-[3px] pr-2 text-left text-[12.5px] transition-colors ${
+          className={`group relative flex h-8 w-full cursor-pointer items-center gap-1 rounded-lg pr-2 text-left text-[13px] transition-[background-color,color] duration-150 ${
             isActive
               ? "bg-accent-soft text-accent"
               : "text-ink-secondary hover:bg-hover hover:text-ink"
           }`}
-          style={{ paddingLeft: (collapsible ? 4 : 10) + depth * 14 }}
+          style={{ paddingLeft: (collapsible ? 8 : 12) + depth * 16 }}
           title={node.item.text}
         >
+          {isActive && (
+            <span className="absolute left-0 top-[7px] bottom-[7px] w-[2px] rounded-[1px] bg-accent" />
+          )}
           {collapsible && (
             <button
               data-chevron="true"
@@ -149,18 +152,18 @@ export function OutlinePanel() {
                 e.stopPropagation();
                 if (hasChildren) toggle(id);
               }}
-              className={`flex h-4 w-4 shrink-0 items-center justify-center rounded transition-transform ${
+              className={`flex h-4 w-4 shrink-0 items-center justify-center rounded transition-transform duration-150 ${
                 hasChildren ? "text-ink-muted hover:text-ink" : "invisible"
               } ${isCollapsed ? "" : "rotate-90"}`}
             >
-              <ChevronRight size={11} />
+              <ChevronRight size={14} strokeWidth={1.5} />
             </button>
           )}
           <div className="flex min-w-0 flex-1 items-center text-left select-none">
-            <span className={`truncate ${depth <= 1 || isActive ? "font-medium" : ""} ${isActive ? "text-accent" : depth <= 1 ? "text-ink" : ""}`}>{node.item.text}</span>
+            <span className={`truncate ${depth <= 1 || isActive ? "font-medium" : ""} ${isActive ? "text-accent" : depth === 0 ? "text-ink" : ""}`}>{node.item.text}</span>
           </div>
         </div>
-        {hasChildren && !isCollapsed && node.children.map((c) => renderNode(c, depth + 1))}
+        {hasChildren && !isCollapsed && <div className="mt-0.5 space-y-0.5">{node.children.map((c) => renderNode(c, depth + 1))}</div>}
       </div>
     );
   };
@@ -169,47 +172,47 @@ export function OutlinePanel() {
     <section className="flex h-full flex-col" aria-label={t("大纲")}>
       <PanelHeader title={t("大纲")} />
       {outline.length > 0 && (
-        <div className="flex shrink-0 items-center gap-1 border-b border-line px-2 py-1">
+        <div className="flex h-9 shrink-0 items-center gap-1 border-b border-line px-2">
           {collapsible && (
             <>
               <Tooltip label={t("全部展开")}>
                 <button
                   aria-label={t("全部展开")}
                   onClick={() => setCollapsed(new Set())}
-                  className="flex h-6 w-6 items-center justify-center rounded text-ink-secondary transition-colors hover:bg-hover hover:text-ink"
+                  className="flex h-7 w-7 items-center justify-center rounded-md text-ink-muted transition-[background-color,color] duration-150 hover:bg-hover hover:text-ink"
                 >
-                  <ChevronsUpDown size={13} />
+                  <ChevronsUpDown size={14} strokeWidth={1.5} />
                 </button>
               </Tooltip>
               <Tooltip label={t("全部折叠")}>
                 <button
                   aria-label={t("全部折叠")}
                   onClick={() => setCollapsed(new Set(allIds))}
-                  className="flex h-6 w-6 items-center justify-center rounded text-ink-secondary transition-colors hover:bg-hover hover:text-ink"
+                  className="flex h-7 w-7 items-center justify-center rounded-md text-ink-muted transition-[background-color,color] duration-150 hover:bg-hover hover:text-ink"
                 >
-                  <ChevronsDownUp size={13} />
+                  <ChevronsDownUp size={14} strokeWidth={1.5} />
                 </button>
               </Tooltip>
             </>
           )}
-          <span className="ml-auto text-[10.5px] text-ink-muted">{t("outline.count", { n: outline.length })}</span>
+          <span className="ml-auto pr-1 font-mono text-[12px] tabular-nums text-ink-muted">{t("outline.count", { n: outline.length })}</span>
         </div>
       )}
-      <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto px-1.5 py-2">
+      <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto p-2">
         {!activePath ? (
           <EmptyState
-            icon={<ListTree size={28} strokeWidth={1.4} />}
+            icon={<ListTree size={28} strokeWidth={1.5} />}
             title={t("大纲为空")}
             hint={t("打开文档后，这里会显示标题结构")}
           />
         ) : outline.length === 0 ? (
           <EmptyState
-            icon={<ListTree size={28} strokeWidth={1.4} />}
+            icon={<ListTree size={28} strokeWidth={1.5} />}
             title={t("没有标题")}
             hint={t("用 # 开始一个标题，大纲会自动出现")}
           />
         ) : (
-          <nav aria-label={t("文档大纲")}>{tree.map((n) => renderNode(n, 0))}</nav>
+          <nav aria-label={t("文档大纲")} className="space-y-0.5">{tree.map((n) => renderNode(n, 0))}</nav>
         )}
       </div>
     </section>

@@ -23,15 +23,16 @@ import {
 
 /* ── 文件图标 ─────────────────────────────────────────────────────────────── */
 
-export function FileGlyph({ name, size = 14 }: { name: string; size?: number }) {
+export function FileGlyph({ name, size = 16, active = false }: { name: string; size?: number; active?: boolean }) {
   const ext = pathUtil.ext(name);
+  const cls = `shrink-0 ${active ? "text-accent" : "text-ink-muted"}`;
   if (["md", "markdown", "mdown", "txt"].includes(ext))
-    return <FileText size={size} className="shrink-0 text-accent opacity-80" />;
+    return <FileText size={size} strokeWidth={1.5} className={cls} />;
   if (["ts", "js", "tsx", "jsx", "json", "rs", "py", "go", "css", "html", "sh", "yml", "yaml", "toml"].includes(ext))
-    return <FileCode2 size={size} className="shrink-0 text-info opacity-80" />;
+    return <FileCode2 size={size} strokeWidth={1.5} className={cls} />;
   if (["png", "jpg", "jpeg", "gif", "svg", "webp", "avif"].includes(ext))
-    return <FileImage size={size} className="shrink-0 text-warn opacity-80" />;
-  return <FileIcon size={size} className="shrink-0 text-ink-muted" />;
+    return <FileImage size={size} strokeWidth={1.5} className={cls} />;
+  return <FileIcon size={size} strokeWidth={1.5} className={cls} />;
 }
 
 /* ── 内联重命名输入 ───────────────────────────────────────────────────────── */
@@ -129,8 +130,8 @@ export function TreeRow({
   if (node.loading) {
     return (
       <div
-        className="flex h-[26px] items-center text-[11.5px] italic text-ink-muted"
-        style={{ paddingLeft: 8 + depth * 14 + 20 }}
+        className="flex h-8 items-center text-[12px] text-ink-muted"
+        style={{ paddingLeft: 8 + depth * 16 + 24 }}
       >
         {t("载入中…")}
       </div>
@@ -197,7 +198,7 @@ export function TreeRow({
         onClick={handleClick}
         onContextMenu={(e) => onContextMenu(e, node)}
         onDoubleClick={() => !node.isDir && openFile(node.path)}
-        className={`group relative flex h-[28px] cursor-default select-none items-center gap-1.5 rounded-md pr-2 text-[12.5px] transition-colors duration-100 ${
+        className={`group relative flex h-8 cursor-default select-none items-center gap-2 rounded-lg pr-2 text-[13px] transition-[background-color,color] duration-150 ${
           isDropFolder
             ? "am-drop-target"
             : isHoveredItem
@@ -208,28 +209,29 @@ export function TreeRow({
                   ? "bg-accent-soft text-ink"
                   : "text-ink-secondary hover:bg-hover hover:text-ink"
         }`}
-        style={{ paddingLeft: 8 + depth * 14 }}
+        style={{ paddingLeft: 8 + depth * 16 }}
         title={node.path}
       >
         {isActive && !isDropFolder && (
-          <span className="absolute left-0 top-1/2 h-4 w-[3px] -translate-y-1/2 rounded-r-full bg-accent" />
+          <span className="absolute left-0 top-[7px] bottom-[7px] w-[2px] rounded-[1px] bg-accent" />
         )}
         {node.isDir ? (
           <ChevronRight
-            size={13}
+            size={14}
+            strokeWidth={1.5}
             className={`shrink-0 text-ink-muted transition-transform duration-150 ${isOpen ? "rotate-90" : ""}`}
           />
         ) : (
-          <span className="w-[13px] shrink-0" />
+          <span className="w-[14px] shrink-0" />
         )}
         {node.isDir ? (
           isOpen ? (
-            <FolderOpen size={14} className={`shrink-0 ${isDropFolder ? "text-accent" : "text-warn"}`} />
+            <FolderOpen size={16} strokeWidth={1.5} className={`shrink-0 ${isDropFolder ? "text-accent" : "text-ink-muted"}`} />
           ) : (
-            <Folder size={14} className={`shrink-0 ${isDropFolder ? "text-accent" : "text-warn opacity-80"}`} />
+            <Folder size={16} strokeWidth={1.5} className={`shrink-0 ${isDropFolder ? "text-accent" : "text-ink-muted"}`} />
           )
         ) : (
-          <FileGlyph name={node.name} />
+          <FileGlyph name={node.name} active={isActive} />
         )}
         {renaming === node.path ? (
           <RenameInput node={node} onDone={() => setRenaming(null)} />
@@ -237,20 +239,20 @@ export function TreeRow({
           <span className={`truncate select-none ${isActive ? "font-medium" : ""}`}>
             {node.isDir ? node.name : pathUtil.stem(node.name)}
             {!node.isDir && node.name.includes(".") && (
-              <span className="opacity-45 select-none">{node.name.slice(node.name.lastIndexOf("."))}</span>
+              <span className="font-normal text-ink-muted select-none">{node.name.slice(node.name.lastIndexOf("."))}</span>
             )}
           </span>
         )}
         {isSelected && selected.size > 1 && (
-          <Check size={12} className="ml-auto shrink-0 text-accent" />
+          <Check size={14} strokeWidth={1.5} className="ml-auto shrink-0 text-accent" />
         )}
       </div>
       {node.isDir && isOpen && node.children && (
-        <div role="group">
+        <div role="group" className="mt-0.5 space-y-0.5">
           {node.children.length === 0 ? (
             <p
-              className="py-1 text-[11px] italic text-ink-muted"
-              style={{ paddingLeft: 8 + (depth + 1) * 14 + 20 }}
+              className="py-1.5 text-[12px] text-ink-muted"
+              style={{ paddingLeft: 8 + (depth + 1) * 16 + 24 }}
             >
               {t("空文件夹")}
             </p>
@@ -272,8 +274,8 @@ export function TreeRow({
               {node.children.length > limit && (
                 <button
                   onClick={() => setLimit((l) => l + 500)}
-                  className="block w-full py-1 text-left text-[11px] italic text-ink-muted hover:text-ink"
-                  style={{ paddingLeft: 8 + (depth + 1) * 14 + 20 }}
+                  className="block w-full py-1.5 text-left text-[12px] text-ink-muted hover:text-ink"
+                  style={{ paddingLeft: 8 + (depth + 1) * 16 + 24 }}
                 >
                   {t("还有 {n} 项，点击加载", { n: node.children.length - limit })}
                 </button>

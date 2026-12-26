@@ -501,7 +501,7 @@ export default function App() {
         {/* 折叠侧边栏时活动栏一并收起；宽度动画与侧边栏同步 */}
         <div
           className="am-no-print shrink-0 overflow-hidden transition-[width] duration-200 ease-out"
-          style={{ width: railVisible ? 52 : 0 }}
+          style={{ width: railVisible ? 48 : 0 }}
           inert={!railVisible}
         >
           <ActivityBar />

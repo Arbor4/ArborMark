@@ -571,9 +571,9 @@ export function FilePanel() {
         <button
           aria-label={t("定位当前文件")}
           onClick={locateActive}
-          className="flex h-6 w-6 items-center justify-center rounded text-ink-secondary transition-colors hover:bg-hover hover:text-ink"
+          className="flex h-7 w-7 items-center justify-center rounded-md text-ink-muted transition-[background-color,color] duration-150 hover:bg-hover hover:text-ink"
         >
-          <LocateFixed size={14} />
+          <LocateFixed size={16} strokeWidth={1.5} />
         </button>
       </Tooltip>
       <Tooltip label={t("新建文件")}>
@@ -583,9 +583,9 @@ export function FilePanel() {
             const path = await createFile(rootPath);
             if (path) setRenaming(path);
           }}
-          className="flex h-6 w-6 items-center justify-center rounded text-ink-secondary transition-colors hover:bg-hover hover:text-ink"
+          className="flex h-7 w-7 items-center justify-center rounded-md text-ink-muted transition-[background-color,color] duration-150 hover:bg-hover hover:text-ink"
         >
-          <FilePlus2 size={14} />
+          <FilePlus2 size={16} strokeWidth={1.5} />
         </button>
       </Tooltip>
       <Tooltip label={t("新建文件夹")}>
@@ -595,27 +595,27 @@ export function FilePanel() {
             const path = await createFolder(rootPath);
             if (path) setRenaming(path);
           }}
-          className="flex h-6 w-6 items-center justify-center rounded text-ink-secondary transition-colors hover:bg-hover hover:text-ink"
+          className="flex h-7 w-7 items-center justify-center rounded-md text-ink-muted transition-[background-color,color] duration-150 hover:bg-hover hover:text-ink"
         >
-          <FolderPlus size={14} />
+          <FolderPlus size={16} strokeWidth={1.5} />
         </button>
       </Tooltip>
       <Tooltip label={view === "tree" ? t("切换列表视图") : t("切换树视图")}>
         <button
           aria-label={t("切换视图")}
           onClick={() => setView(view === "tree" ? "list" : "tree")}
-          className="flex h-6 w-6 items-center justify-center rounded text-ink-secondary transition-colors hover:bg-hover hover:text-ink"
+          className="flex h-7 w-7 items-center justify-center rounded-md text-ink-muted transition-[background-color,color] duration-150 hover:bg-hover hover:text-ink"
         >
-          {view === "tree" ? <List size={14} /> : <Network size={14} />}
+          {view === "tree" ? <List size={16} strokeWidth={1.5} /> : <Network size={16} strokeWidth={1.5} />}
         </button>
       </Tooltip>
       <Tooltip label={t("刷新")}>
         <button
           aria-label={t("刷新文件库")}
           onClick={() => refresh()}
-          className="flex h-6 w-6 items-center justify-center rounded text-ink-secondary transition-colors hover:bg-hover hover:text-ink"
+          className="flex h-7 w-7 items-center justify-center rounded-md text-ink-muted transition-[background-color,color] duration-150 hover:bg-hover hover:text-ink"
         >
-          <RefreshCw size={13} />
+          <RefreshCw size={15} strokeWidth={1.5} />
         </button>
       </Tooltip>
     </>
@@ -626,30 +626,30 @@ export function FilePanel() {
       <PanelHeader title={t("文件")} actions={headerActions} />
 
       {/* 根目录 + 最近文件夹 */}
-      <div ref={recentRef} className="relative flex h-[34px] shrink-0 items-center gap-1 border-b border-line px-2">
+      <div ref={recentRef} className="relative flex h-9 shrink-0 items-center gap-1 border-b border-line px-2">
         <button
           onClick={() => setRecentOpen(!recentOpen)}
-          className="flex min-w-0 flex-1 items-center gap-1.5 rounded-md px-1.5 py-1 text-left text-[12px] font-medium text-ink transition-colors hover:bg-hover"
+          className="flex h-7 min-w-0 flex-1 items-center gap-2 rounded-md px-2 text-left text-[13px] font-medium text-ink transition-[background-color,color] duration-150 hover:bg-hover"
           aria-haspopup="menu"
           aria-expanded={recentOpen}
         >
-          <FolderOpen size={13} className="shrink-0 text-warn" />
+          <FolderOpen size={16} strokeWidth={1.5} className="shrink-0 text-ink-muted" />
           <span className="truncate">{rootName || t("未打开文件夹")}</span>
-          <ChevronRight size={11} className={`shrink-0 text-ink-muted transition-transform ${recentOpen ? "rotate-90" : ""}`} />
+          <ChevronRight size={14} strokeWidth={1.5} className={`shrink-0 text-ink-muted transition-transform duration-150 ${recentOpen ? "rotate-90" : ""}`} />
         </button>
         <Tooltip label={t("打开其他文件夹")}>
           <button
             aria-label={t("打开文件夹")}
             onClick={openFolderDialog}
-            className="flex h-6 w-6 shrink-0 items-center justify-center rounded text-ink-secondary hover:bg-hover hover:text-ink"
+            className="flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-ink-muted transition-[background-color,color] duration-150 hover:bg-hover hover:text-ink"
           >
-            <FolderInput size={13} />
+            <FolderInput size={16} strokeWidth={1.5} />
           </button>
         </Tooltip>
         {recentOpen && (
-          <div className="am-pop-in absolute left-2 right-2 top-[36px] z-40 max-h-[300px] overflow-auto rounded-lg border border-line bg-elevated p-1 shadow-menu">
-            <p className="flex items-center gap-1.5 px-2 py-1.5 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">
-              <History size={11} /> {t("最近打开")}
+          <div className="am-pop-in absolute left-2 right-2 top-10 z-40 max-h-[300px] overflow-auto rounded-xl border border-line bg-elevated p-1 shadow-menu">
+            <p className="flex items-center gap-2 px-2 py-1.5 text-[12px] font-medium text-ink-muted">
+              <History size={14} strokeWidth={1.5} /> {t("最近打开")}
             </p>
             {recentFolders.length === 0 && (
               <p className="px-2 py-2 text-[12px] text-ink-muted">{t("暂无记录")}</p>
@@ -661,16 +661,16 @@ export function FilePanel() {
                   setRecentOpen(false);
                   openFolder(folder.path);
                 }}
-                className={`flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12px] transition-colors hover:bg-hover ${
+                className={`flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] transition-[background-color,color] duration-150 hover:bg-hover ${
                   folder.path === rootPath ? "text-accent" : "text-ink"
                 }`}
               >
-                <Folder size={13} className="shrink-0 text-warn opacity-80" />
+                <Folder size={16} strokeWidth={1.5} className="shrink-0 text-ink-muted" />
                 <span className="min-w-0 flex-1">
                   <span className="block truncate">{folder.name}</span>
-                  <span className="block truncate text-[10.5px] text-ink-muted">{folder.path}</span>
+                  <span className="block truncate font-mono text-[11px] text-ink-muted">{folder.path}</span>
                 </span>
-                {folder.pinned && <Pin size={10} className="shrink-0 text-ink-muted" />}
+                {folder.pinned && <Pin size={12} strokeWidth={1.5} className="shrink-0 text-ink-muted" />}
               </button>
             ))}
             <div className="mx-2 my-1 h-px bg-line" />
@@ -679,9 +679,9 @@ export function FilePanel() {
                 setRecentOpen(false);
                 openFolderDialog();
               }}
-              className="flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-left text-[12px] text-ink-secondary hover:bg-hover"
+              className="flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[13px] text-ink-secondary transition-[background-color,color] duration-150 hover:bg-hover hover:text-ink"
             >
-              <FolderInput size={13} /> {t("打开文件夹…")}
+              <FolderInput size={16} strokeWidth={1.5} className="text-ink-muted" /> {t("打开文件夹…")}
             </button>
           </div>
         )}
@@ -745,25 +745,25 @@ export function FilePanel() {
 
           await importExternalFiles([...e.dataTransfer.files], dir);
         }}
-        className={`min-h-0 flex-1 select-none overflow-y-auto overflow-x-hidden px-1.5 py-1.5 outline-none ${
+        className={`min-h-0 flex-1 select-none overflow-y-auto overflow-x-hidden p-2 outline-none ${
           dropTarget && dropTarget === rootPath && !hoveredPath ? "am-drop-root" : ""
         }`}
       >
         {loading ? (
           <div className="space-y-2 p-2">
             {[...Array(6)].map((_, i) => (
-              <div key={i} className="h-5 animate-pulse rounded bg-hover" style={{ width: `${80 - i * 9}%` }} />
+              <div key={i} className="h-6 rounded-md bg-hover" style={{ width: `${80 - i * 9}%` }} />
             ))}
           </div>
         ) : !rootPath ? (
           <EmptyState
-            icon={<FolderOpen size={30} strokeWidth={1.4} />}
+            icon={<FolderOpen size={28} strokeWidth={1.5} />}
             title={t("尚未打开文件夹")}
             hint={t("打开一个文件夹开始写作，或把 Markdown 文件拖进来")}
             action={
               <button
                 onClick={openFolderDialog}
-                className="rounded-md bg-accent px-3 py-1.5 text-[12px] font-medium text-on-accent transition-colors hover:bg-accent-hover"
+                className="h-8 rounded-lg bg-accent px-3 text-[13px] font-medium text-on-accent transition-[background-color] duration-150 hover:bg-accent-hover"
               >
                 打开文件夹
               </button>
@@ -772,33 +772,35 @@ export function FilePanel() {
         ) : view === "tree" ? (
           tree.length === 0 ? (
             <EmptyState
-              icon={<FileText size={28} strokeWidth={1.4} />}
+              icon={<FileText size={28} strokeWidth={1.5} />}
               title={t("空文件夹")}
               hint={t("点击上方 + 新建第一个文件")}
             />
           ) : (
-            tree.map((node) => (
-              <div key={node.path}>
-                <TreeRow
-                  node={node}
-                  depth={0}
-                  renaming={renaming}
-                  setRenaming={setRenaming}
-                  onContextMenu={onContextMenu}
-                  dropTarget={dropTarget}
-                  hoveredPath={hoveredPath}
-                  onNodeDragOver={onNodeDragOver}
-                />
-              </div>
-            ))
+            <div className="space-y-0.5">
+              {tree.map((node) => (
+                <div key={node.path}>
+                  <TreeRow
+                    node={node}
+                    depth={0}
+                    renaming={renaming}
+                    setRenaming={setRenaming}
+                    onContextMenu={onContextMenu}
+                    dropTarget={dropTarget}
+                    hoveredPath={hoveredPath}
+                    onNodeDragOver={onNodeDragOver}
+                  />
+                </div>
+              ))}
+            </div>
           )
         ) : (
-          <div role="list" aria-label={t("文件列表")}>
+          <div role="list" aria-label={t("文件列表")} className="space-y-0.5">
             <button
               onClick={() => setListSort(listSort === "name" ? "mtime" : "name")}
-              className="mb-1 flex w-full items-center gap-1 px-2 text-[10.5px] text-ink-muted hover:text-ink-secondary"
+              className="mb-1 flex h-7 w-full items-center gap-1.5 rounded-md px-2 font-mono text-[12px] tabular-nums text-ink-muted transition-[background-color,color] duration-150 hover:bg-hover hover:text-ink-secondary"
             >
-              <ChevronsDownUp size={11} />
+              <ChevronsDownUp size={13} strokeWidth={1.5} />
               按{listSort === "name" ? "名称" : "修改时间"}排序 · {flatFiles.length} 个文件
             </button>
             {flatFiles.map((file) => {
@@ -853,19 +855,22 @@ export function FilePanel() {
                     }
                   }}
                   onContextMenu={(e) => onContextMenu(e, file)}
-                  className={`flex cursor-default select-none items-center gap-2 rounded-md px-2 py-[5px] text-[12.5px] transition-colors ${
+                  className={`relative flex h-8 cursor-default select-none items-center gap-2 rounded-lg px-2 text-[13px] transition-[background-color,color] duration-150 ${
                     isHovered
                       ? "bg-hover text-ink"
                       : activePath === file.path
-                        ? "bg-active text-ink"
+                        ? "bg-active font-medium text-ink"
                         : selected.has(file.path)
                           ? "bg-accent-soft"
                           : "text-ink-secondary hover:bg-hover hover:text-ink"
                   }`}
                 >
-                  <FileGlyph name={file.name} />
+                  {activePath === file.path && (
+                    <span className="absolute left-0 top-[7px] bottom-[7px] w-[2px] rounded-[1px] bg-accent" />
+                  )}
+                  <FileGlyph name={file.name} active={activePath === file.path} />
                   <span className="min-w-0 flex-1 truncate select-none">{file.name}</span>
-                  <span className="shrink-0 text-[10px] text-ink-muted">
+                  <span className="shrink-0 font-mono text-[11px] tabular-nums text-ink-muted">
                     {listSort === "mtime"
                       ? new Date(file.mtime).toLocaleDateString("zh-CN")
                       : pathUtil.parent(file.path).slice(rootPath.length + 1) || "/"}

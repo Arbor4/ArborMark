@@ -53,7 +53,7 @@ export function ActivityBar() {
   return (
     <nav
       aria-label="主导航"
-      className="am-glass am-no-print flex h-full w-[52px] shrink-0 flex-col items-center border-r border-line bg-panel py-2.5"
+      className="am-glass am-no-print flex h-full w-[48px] shrink-0 flex-col items-center border-r border-line bg-app py-2"
     >
       <div className="flex flex-col gap-1">
         {ACTIVITY_ITEMS.map((item) => {
@@ -65,17 +65,16 @@ export function ActivityBar() {
                 aria-label={t(`nav.${item.id}`)}
                 aria-pressed={active}
                 onClick={() => setPanel(item.id)}
-                className={`relative flex h-10 w-10 flex-col items-center justify-center gap-0.5 rounded-md transition-all duration-150 ${
+                className={`relative flex h-9 w-9 items-center justify-center rounded-lg transition-[background-color,color,transform] duration-150 active:scale-[0.97] ${
                   active
-                    ? "bg-active text-accent"
-                    : "text-ink-secondary hover:bg-hover hover:text-ink"
+                    ? "bg-active text-ink"
+                    : "text-ink-muted hover:bg-hover hover:text-ink"
                 }`}
               >
                 {active && (
-                  <span className="absolute -left-[7px] top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-accent" />
+                  <span className="absolute -left-[6px] top-2 bottom-2 w-[2px] rounded-[1px] bg-accent" />
                 )}
-                <Icon size={18} strokeWidth={active ? 2.2 : 1.8} />
-                <span className="text-[8.5px] leading-none tracking-wide">{t(`nav.${item.id}`)}</span>
+                <Icon size={16} strokeWidth={1.5} />
               </button>
             </Tooltip>
           );
@@ -85,31 +84,32 @@ export function ActivityBar() {
             aria-label={t("nav.search")}
             aria-pressed={globalSearchOpen}
             onClick={() => setGlobalSearch(true)}
-            className={`relative flex h-10 w-10 flex-col items-center justify-center gap-0.5 rounded-md transition-all duration-150 ${
+            className={`relative flex h-9 w-9 items-center justify-center rounded-lg transition-[background-color,color,transform] duration-150 active:scale-[0.97] ${
               globalSearchOpen
-                ? "bg-active text-accent"
-                : "text-ink-secondary hover:bg-hover hover:text-ink"
+                ? "bg-active text-ink"
+                : "text-ink-muted hover:bg-hover hover:text-ink"
             }`}
           >
             {globalSearchOpen && (
-              <span className="absolute -left-[7px] top-1/2 h-5 w-[3px] -translate-y-1/2 rounded-r-full bg-accent" />
+              <span className="absolute -left-[6px] top-2 bottom-2 w-[2px] rounded-[1px] bg-accent" />
             )}
-            <Search size={18} strokeWidth={globalSearchOpen ? 2.2 : 1.8} />
-            <span className="text-[8.5px] leading-none tracking-wide">{t("nav.search")}</span>
+            <Search size={16} strokeWidth={1.5} />
           </button>
         </Tooltip>
       </div>
       <div className="flex-1" />
-      <ThemeModeButton />
-      <Tooltip label={withShortcut(t("nav.settings"), "view.preferences")} side="right">
-        <button
-          aria-label={t("nav.settings")}
-          onClick={() => openSettings()}
-          className="mb-1 flex h-10 w-10 items-center justify-center rounded-md text-ink-secondary transition-colors hover:bg-hover hover:text-ink"
-        >
-          <Settings size={18} strokeWidth={1.8} />
-        </button>
-      </Tooltip>
+      <div className="flex flex-col gap-1">
+        <ThemeModeButton />
+        <Tooltip label={withShortcut(t("nav.settings"), "view.preferences")} side="right">
+          <button
+            aria-label={t("nav.settings")}
+            onClick={() => openSettings()}
+            className="flex h-9 w-9 items-center justify-center rounded-lg text-ink-muted transition-[background-color,color,transform] duration-150 hover:bg-hover hover:text-ink active:scale-[0.97]"
+          >
+            <Settings size={16} strokeWidth={1.5} />
+          </button>
+        </Tooltip>
+      </div>
     </nav>
   );
 }
@@ -126,9 +126,9 @@ function ThemeModeButton() {
       <button
         aria-label={`${t("nav.appearance")}: ${label}`}
         onClick={() => setThemeMode(next)}
-        className="mb-1 flex h-10 w-10 items-center justify-center rounded-md text-ink-secondary transition-colors hover:bg-hover hover:text-ink"
+        className="flex h-9 w-9 items-center justify-center rounded-lg text-ink-muted transition-[background-color,color,transform] duration-150 hover:bg-hover hover:text-ink active:scale-[0.97]"
       >
-        <Icon size={17} strokeWidth={1.8} />
+        <Icon size={16} strokeWidth={1.5} />
       </button>
     </Tooltip>
   );
@@ -159,8 +159,8 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
   );
   const onPointerMove = useCallback((e: React.PointerEvent) => {
     if (!dragging.current) return;
-    // 活动栏宽 52px；拖拽期只写 DOM，不触发 React 渲染/持久化
-    const w = Math.min(480, Math.max(200, e.clientX - 52));
+    // 活动栏宽 48px；拖拽期只写 DOM，不触发 React 渲染/持久化
+    const w = Math.min(480, Math.max(200, e.clientX - 48));
     pendingRef.current = w;
     if (asideRef.current) asideRef.current.style.width = `${w}px`;
     if (innerRef.current) {
@@ -202,7 +202,7 @@ export function Sidebar({ children }: { children: React.ReactNode }) {
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
-          onDoubleClick={() => setWidth(264)}
+          onDoubleClick={() => setWidth(256)}
         />
       )}
     </aside>
@@ -222,8 +222,8 @@ export function PanelHeader({
   useUi((s) => s.prefs.customShortcuts);
   const { t } = useLang();
   return (
-    <header className="flex h-[42px] shrink-0 items-center gap-1 border-b border-line px-3">
-      <h2 className="flex-1 truncate text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-secondary">
+    <header className="flex h-10 shrink-0 items-center gap-1 border-b border-line pl-3 pr-2">
+      <h2 className="flex-1 truncate text-[13px] font-medium text-ink">
         {title}
       </h2>
       {actions}
@@ -231,9 +231,9 @@ export function PanelHeader({
         <button
           aria-label={t("收起侧边栏")}
           onClick={toggleSidebar}
-          className="flex h-6 w-6 items-center justify-center rounded text-ink-muted transition-colors hover:bg-hover hover:text-ink"
+          className="flex h-7 w-7 items-center justify-center rounded-md text-ink-muted transition-[background-color,color] duration-150 hover:bg-hover hover:text-ink"
         >
-          <PanelLeftClose size={14} />
+          <PanelLeftClose size={16} strokeWidth={1.5} />
         </button>
       </Tooltip>
     </header>
@@ -336,30 +336,30 @@ export function StatusBar() {
   if (!statusBarVisible) return null;
 
   const quickBtn = (active: boolean) =>
-    `flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-hover ${active ? "bg-accent-soft text-accent" : "text-ink-secondary hover:text-ink"}`;
+    `flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition-[background-color,color] duration-150 hover:bg-hover ${active ? "bg-accent-soft text-accent" : "text-ink-muted hover:text-ink"}`;
 
   return (
-    <footer className="am-no-print pointer-events-none absolute inset-x-0 bottom-0 z-30 flex h-[36px] items-center justify-between px-2 text-[11px] text-ink-secondary">
+    <footer className="am-no-print pointer-events-none absolute inset-x-0 bottom-0 z-30 flex h-8 items-center justify-between border-t border-line bg-editor/95 px-3 text-[12px] text-ink-muted">
       {/* 左下角：默认隐藏，悬停该区域显现 */}
-      <div className="group pointer-events-auto flex items-center gap-1 rounded-md px-1 py-0.5">
+      <div className="group pointer-events-auto flex items-center gap-1 rounded-md py-0.5">
         <div className="flex items-center gap-1 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100">
           <Tooltip label={withShortcut(chromeVisible ? t("status.collapseSidebar") : t("status.expandSidebar"), "view.toggleChrome")} side="top">
             <button
               aria-label={chromeVisible ? t("status.collapseSidebar") : t("status.expandSidebar")}
               aria-pressed={chromeVisible}
               onClick={toggleChrome}
-              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-hover hover:text-ink"
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-ink-muted transition-[background-color,color] duration-150 hover:bg-hover hover:text-ink"
             >
-              {chromeVisible ? <PanelLeftClose size={14} /> : <PanelLeft size={14} />}
+              {chromeVisible ? <PanelLeftClose size={14} strokeWidth={1.5} /> : <PanelLeft size={14} strokeWidth={1.5} />}
             </button>
           </Tooltip>
           <Tooltip label={withShortcut(editorMode === "edit" ? t("status.toggleSource") : t("status.toggleEdit"), "view.toggleSource")} side="top">
             <button
               aria-label={editorMode === "edit" ? t("status.toggleSource") : t("status.toggleEdit")}
               onClick={() => setEditorMode(editorMode === "edit" ? "source" : "edit")}
-              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-accent transition-colors hover:bg-hover hover:text-ink"
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-accent transition-[background-color,color] duration-150 hover:bg-hover hover:text-ink"
             >
-              {editorMode === "edit" ? <PenLine size={14} /> : <Code2 size={14} />}
+              {editorMode === "edit" ? <PenLine size={14} strokeWidth={1.5} /> : <Code2 size={14} strokeWidth={1.5} />}
             </button>
           </Tooltip>
           <Tooltip label={toolbarVisible ? t("status.collapseToolbar") : t("status.expandToolbar")} side="top">
@@ -367,9 +367,9 @@ export function StatusBar() {
               aria-label={toolbarVisible ? t("status.collapseToolbar") : t("status.expandToolbar")}
               aria-pressed={toolbarVisible}
               onClick={toggleToolbar}
-              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-hover hover:text-ink"
+              className="flex h-6 w-6 shrink-0 items-center justify-center rounded-md text-ink-muted transition-[background-color,color] duration-150 hover:bg-hover hover:text-ink"
             >
-              {toolbarVisible ? <ChevronUp size={14} /> : <ChevronDown size={14} />}
+              {toolbarVisible ? <ChevronUp size={14} strokeWidth={1.5} /> : <ChevronDown size={14} strokeWidth={1.5} />}
             </button>
           </Tooltip>
         </div>
@@ -377,12 +377,12 @@ export function StatusBar() {
       {/* 右下角：快捷开关 + 单指标字数（点击展开详情） */}
       <div className="group pointer-events-auto flex items-center gap-1">
         {activePath && (
-          <span className="hidden max-w-[160px] truncate px-1 xl:inline" title={activePath}>
+          <span className="hidden max-w-[180px] truncate px-1.5 text-ink-muted xl:inline" title={activePath}>
             {activePath.split("/").pop()}
           </span>
         )}
         <div
-          className={`flex items-center gap-1 overflow-hidden transition-all duration-200 ${
+          className={`flex items-center gap-1 overflow-hidden transition-opacity duration-150 ${
             focusMode || typewriter
               ? "visible max-w-[76px] opacity-100"
               : "invisible max-w-0 opacity-0 group-hover:visible group-hover:max-w-[76px] group-hover:opacity-100"
@@ -390,18 +390,18 @@ export function StatusBar() {
         >
           <Tooltip label={withShortcut(t("status.focus"), "view.focusMode", " ")} side="top">
             <button aria-label={t("status.focus")} aria-pressed={focusMode} onClick={toggleFocus} className={quickBtn(focusMode)}>
-              <Focus size={13} />
+              <Focus size={14} strokeWidth={1.5} />
             </button>
           </Tooltip>
           <Tooltip label={withShortcut(t("status.typewriter"), "view.typewriterMode", " ")} side="top">
             <button aria-label={t("status.typewriter")} aria-pressed={typewriter} onClick={toggleTypewriter} className={quickBtn(typewriter)}>
-              <AlignVerticalSpaceAround size={13} />
+              <AlignVerticalSpaceAround size={14} strokeWidth={1.5} />
             </button>
           </Tooltip>
         </div>
         {savedFlash && !isPreview && (
-          <span className="am-pop-in flex items-center gap-1 px-1.5 text-[11px] text-ok" aria-live="polite">
-            <Check size={11} /> {t("已保存")}
+          <span className="am-pop-in flex items-center gap-1 px-1.5 text-[12px] text-ok" aria-live="polite">
+            <Check size={12} strokeWidth={1.5} /> {t("已保存")}
           </span>
         )}
         {!isPreview && fontSize !== BASE_EDITOR_FONT_SIZE && (
@@ -413,14 +413,14 @@ export function StatusBar() {
                 setFontSize(BASE_EDITOR_FONT_SIZE);
                 bumpEditorZoomHud();
               }}
-              className="flex h-6 shrink-0 items-center rounded-md px-1.5 text-[11px] tabular-nums text-ink-secondary transition-colors hover:bg-hover hover:text-ink"
+              className="flex h-6 shrink-0 items-center rounded-md px-2 font-mono text-[12px] tabular-nums text-ink-muted transition-[background-color,color] duration-150 hover:bg-hover hover:text-ink"
             >
               {editorZoomPercent(fontSize)}%
             </button>
           </Tooltip>
         )}
         {isPreview && (
-          <span className="px-2 text-[11px] text-ink-muted">
+          <span className="px-2 text-[12px] text-ink-muted">
             {previewKind === "image" ? t("图片预览")
               : previewKind === "pdf" ? "PDF"
               : previewKind === "video" ? t("视频预览")
@@ -434,25 +434,25 @@ export function StatusBar() {
               aria-label={t("status.metric")}
               aria-expanded={metricOpen}
               onClick={() => setMetricOpen((v) => !v)}
-              className="flex h-6 shrink-0 items-center gap-1 rounded-md px-2 tabular-nums transition-colors hover:bg-hover hover:text-ink"
+              className="flex h-6 shrink-0 items-center gap-1 rounded-md px-2 font-mono text-[12px] tabular-nums text-ink-muted transition-[background-color,color] duration-150 hover:bg-hover hover:text-ink"
             >
               {metricLabel}
-              <ChevronUp size={11} className={`opacity-60 transition-transform ${metricOpen ? "" : "rotate-180"}`} />
+              <ChevronUp size={12} strokeWidth={1.5} className={`opacity-60 transition-transform duration-150 ${metricOpen ? "" : "rotate-180"}`} />
             </button>
             {metricOpen && (
-              <div className="am-pop-in absolute bottom-8 right-0 z-40 w-[168px] rounded-lg border border-line bg-elevated p-1 shadow-menu">
+              <div className="am-pop-in absolute bottom-8 right-0 z-40 w-[176px] rounded-xl border border-line bg-elevated p-1 shadow-menu">
                 {([["words", `${words} ${t("status.words")}`], ["chars", `${chars} ${t("status.chars")}`], ["lines", `${lines} ${t("status.lines")}`]] as const).map(([key, label]) => (
                   <button
                     key={key}
                     onClick={() => { setPref("statusMetric", key); setMetricOpen(false); }}
-                    className={`flex w-full items-center justify-between rounded-md px-2.5 py-1.5 text-left text-[12px] transition-colors hover:bg-hover ${metric === key ? "text-accent" : "text-ink"}`}
+                    className={`flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left font-mono text-[12px] tabular-nums transition-[background-color,color] duration-150 hover:bg-hover ${metric === key ? "text-accent" : "text-ink"}`}
                   >
                     {label}
-                    {metric === key && <Check size={12} />}
+                    {metric === key && <Check size={14} strokeWidth={1.5} />}
                   </button>
                 ))}
                 <div className="mx-2 my-1 h-px bg-line" />
-                <p className="px-2.5 py-1 text-[11px] text-ink-muted">{t("status.readMin", { n: readMinutes })}</p>
+                <p className="px-2.5 py-1 text-[12px] tabular-nums text-ink-muted">{t("status.readMin", { n: readMinutes })}</p>
               </div>
             )}
           </div>

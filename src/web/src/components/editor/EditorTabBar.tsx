@@ -140,7 +140,7 @@ export function EditorTabBar() {
   return (
     <div
       data-testid="editor-tab-bar"
-      className="am-no-print flex h-[38px] shrink-0 items-center border-b border-line bg-panel/70 px-1.5 select-none"
+      className="am-no-print flex h-10 shrink-0 items-center border-b border-line bg-panel px-2 select-none"
     >
       <div className="flex shrink-0 items-center gap-0.5 pr-1">
         <Tooltip label={backHint} side="bottom">
@@ -149,9 +149,9 @@ export function EditorTabBar() {
             aria-label="后退"
             disabled={!canBack}
             onClick={() => void goBack()}
-            className="flex h-6 w-6 items-center justify-center rounded-md text-ink-secondary transition-colors hover:bg-hover hover:text-ink disabled:opacity-30 disabled:hover:bg-transparent"
+            className="flex h-7 w-7 items-center justify-center rounded-md text-ink-muted transition-[background-color,color] duration-150 hover:bg-hover hover:text-ink disabled:opacity-30 disabled:hover:bg-transparent"
           >
-            <ChevronLeft size={14} />
+            <ChevronLeft size={16} strokeWidth={1.5} />
           </button>
         </Tooltip>
         <Tooltip label="定位当前文件" side="bottom">
@@ -160,9 +160,9 @@ export function EditorTabBar() {
             aria-label="定位当前文件"
             disabled={!activePath}
             onClick={() => locateCurrentFile()}
-            className="flex h-6 w-6 items-center justify-center rounded-md text-ink-secondary transition-colors hover:bg-hover hover:text-ink disabled:opacity-30 disabled:hover:bg-transparent"
+            className="flex h-7 w-7 items-center justify-center rounded-md text-ink-muted transition-[background-color,color] duration-150 hover:bg-hover hover:text-ink disabled:opacity-30 disabled:hover:bg-transparent"
           >
-            <LocateFixed size={13} />
+            <LocateFixed size={16} strokeWidth={1.5} />
           </button>
         </Tooltip>
         <Tooltip label={fwdHint} side="bottom">
@@ -171,13 +171,13 @@ export function EditorTabBar() {
             aria-label="前进"
             disabled={!canForward}
             onClick={() => void goForward()}
-            className="flex h-6 w-6 items-center justify-center rounded-md text-ink-secondary transition-colors hover:bg-hover hover:text-ink disabled:opacity-30 disabled:hover:bg-transparent"
+            className="flex h-7 w-7 items-center justify-center rounded-md text-ink-muted transition-[background-color,color] duration-150 hover:bg-hover hover:text-ink disabled:opacity-30 disabled:hover:bg-transparent"
           >
-            <ChevronRight size={14} />
+            <ChevronRight size={16} strokeWidth={1.5} />
           </button>
         </Tooltip>
       </div>
-      <div className="h-4 w-px shrink-0 bg-line" />
+      <div className="mx-1 h-4 w-px shrink-0 bg-line" />
       <div
         ref={scrollerRef}
         role="tablist"
@@ -187,7 +187,7 @@ export function EditorTabBar() {
           if (!el || Math.abs(e.deltaY) <= Math.abs(e.deltaX)) return;
           el.scrollLeft += e.deltaY;
         }}
-        className="am-tab-scroller flex min-w-0 flex-1 items-center gap-0.5 overflow-x-auto px-1 pt-1 pb-[5px]"
+        className="am-tab-scroller flex min-w-0 flex-1 items-center gap-1 overflow-x-auto px-1 py-1"
       >
         {openTabs.map((tabPath, idx) => {
           const active = tabPath === activePath;
@@ -240,15 +240,18 @@ export function EditorTabBar() {
                 setDragIdx(null);
                 setOverIdx(null);
               }}
-              className={`group flex h-[26px] max-w-[210px] min-w-[90px] shrink-0 cursor-pointer items-center gap-1.5 rounded-md border px-2.5 text-[12px] transition-colors ${
+              className={`group relative flex h-7 max-w-[220px] min-w-[92px] shrink-0 cursor-pointer items-center gap-2 rounded-lg border px-2.5 text-[13px] transition-[background-color,color,border-color] duration-150 ${
                 active
-                  ? "border-line bg-editor text-ink shadow-xs"
-                  : "border-transparent bg-transparent text-ink-secondary hover:bg-hover/70 hover:text-ink"
+                  ? "border-line bg-editor font-medium text-ink"
+                  : "border-transparent bg-transparent text-ink-secondary hover:bg-hover hover:text-ink"
               } ${isOver ? "ring-1 ring-accent" : ""}`}
             >
+              {active && (
+                <span className="pointer-events-none absolute inset-x-2.5 -bottom-[1px] h-[2px] rounded-[1px] bg-accent" />
+              )}
               <span className="min-w-0 flex-1 truncate">
                 {label}
-                {parentName && <span className="ml-1 text-[10.5px] text-ink-muted">{parentName}</span>}
+                {parentName && <span className="ml-1.5 text-[11px] font-normal text-ink-muted">{parentName}</span>}
               </span>
               <button
                 type="button"
@@ -257,12 +260,12 @@ export function EditorTabBar() {
                   e.stopPropagation();
                   void closeTab(tabPath);
                 }}
-                className="flex h-4 w-4 shrink-0 items-center justify-center rounded text-ink-muted hover:bg-hover hover:text-ink"
+                className="flex h-4 w-4 shrink-0 items-center justify-center rounded text-ink-muted transition-[background-color,color] duration-150 hover:bg-hover hover:text-ink"
               >
                 {showDirty ? (
                   <span className="h-1.5 w-1.5 rounded-full bg-accent group-hover:hidden" />
                 ) : null}
-                <X size={11} className={showDirty ? "hidden group-hover:block" : "opacity-0 group-hover:opacity-100"} />
+                <X size={12} strokeWidth={1.5} className={showDirty ? "hidden group-hover:block" : "opacity-0 group-hover:opacity-100"} />
               </button>
             </div>
           );
