@@ -293,7 +293,7 @@ export function ShortcutSettings() {
   useUi((s) => s.prefs.customShortcuts);
   const [recordingId, setRecordingId] = useState<string | null>(null);
 
-  const customGroups = ["文件", "视图", "编辑"].map((group) => ({
+  const customGroups = ["文件", "视图", "编辑", "导航"].map((group) => ({
     title: t(group),
     items: SHORTCUT_DEFS.filter((d) => d.group === group),
   }));
@@ -304,14 +304,19 @@ export function ShortcutSettings() {
       items: [
         ["一阶 ~ 六阶标题", isMac ? "⌘1 ~ ⌘6" : "Ctrl+1 ~ 6"],
         ["普通段落", isMac ? "⌘0" : "Ctrl+0"],
+        ["提升 / 降低标题级别", isMac ? "⌘= / ⌘-" : "Ctrl+= / Ctrl+-"],
+        ["代码块 / 公式块", isMac ? "⌥⌘C / ⌥⌘B" : "Ctrl+Shift+K / Ctrl+Shift+M"],
+        ["引用 / 表格", isMac ? "⌥⌘Q / ⌥⌘T" : "Ctrl+Shift+Q / Ctrl+T"],
+        ["有序 / 无序 / 任务列表", isMac ? "⌥⌘O / ⌥⌘U / ⌥⌘X" : "Ctrl+Shift+[ / ] / X"],
       ],
     },
     {
       title: t("编辑（编辑器内置）"),
       items: [
-        ["加粗 / 斜体 / 行内代码", isMac ? "⌘B / I / ⌘E" : "Ctrl+B / I / E"],
-        ["删除线", isMac ? "⌘⇧X" : "Ctrl+Shift+X"],
-        ["撤销 / 重做", isMac ? "⌘Z / ⌘⇧Z" : "Ctrl+Z / Ctrl+Shift+Z"],
+        ["加粗 / 斜体 / 下划线", isMac ? "⌘B / ⌘I / ⌘U" : "Ctrl+B / I / U"],
+        ["行内代码 / 删除线", isMac ? "⇧⌘` / ⌃⇧`" : "Ctrl+Shift+` / Alt+Shift+5"],
+        ["超链接 / 插入图片 / 清除样式", isMac ? "⌘K / ⌃⌘I / ⌘\\" : "Ctrl+K / Ctrl+Shift+I / Ctrl+\\"],
+        ["撤销 / 重做", isMac ? "⌘Z / ⇧⌘Z" : "Ctrl+Z / Ctrl+Y"],
       ],
     },
     {

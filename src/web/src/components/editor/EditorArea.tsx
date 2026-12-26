@@ -36,7 +36,7 @@ import {
 } from "lucide-react";
 import { getEditorView } from "./codemirror/EditorHost";
 import { toolbar } from "./toolbarCommands";
-import { useEditorContextMenu, formatShortcut } from "../EditorContextMenu";
+import { useEditorContextMenu, formatShortcut, platformShortcut } from "../EditorContextMenu";
 import { useLang } from "@/bridge/i18n";
 
 /** 主体编辑区双指/快捷键缩放提示条：实时显示当前缩放比例并在停顿后自动隐退。 */
@@ -161,21 +161,21 @@ export function EditorArea() {
       <div className="am-no-print am-glass absolute bottom-[44px] left-1/2 z-30 flex max-w-[calc(100%-20px)] -translate-x-1/2 flex-wrap items-center justify-center gap-x-0.5 gap-y-0.5 rounded-xl border border-line bg-elevated/95 px-1.5 py-1 shadow-menu backdrop-blur-md">
         {tool(`${t("toolbar.bold")} ${formatShortcut("B")}`, <Bold size={14} />, () => toolbar.bold())}
         {tool(`${t("toolbar.italic")} ${formatShortcut("I")}`, <Italic size={14} />, () => toolbar.italic())}
-        {tool(`${t("toolbar.strike")} ${formatShortcut("Shift+X")}`, <Strikethrough size={14} />, () => toolbar.strikethrough())}
-        {tool(`${t("toolbar.inlineCode")} ${formatShortcut("E")}`, <Code2 size={14} />, () => toolbar.inlineCode())}
+        {tool(`${t("toolbar.strike")} ${platformShortcut("Alt+Shift+5", "⌃⇧`")}`, <Strikethrough size={14} />, () => toolbar.strikethrough())}
+        {tool(`${t("toolbar.inlineCode")} ${platformShortcut("Ctrl+Shift+`", "⇧⌘`")}`, <Code2 size={14} />, () => toolbar.inlineCode())}
         {sep}
         {tool(`${t("toolbar.h1")} ${formatShortcut("1")}`, <Heading1 size={14} />, () => toolbar.heading(1))}
         {tool(`${t("toolbar.h2")} ${formatShortcut("2")}`, <Heading2 size={14} />, () => toolbar.heading(2))}
-        {tool(`${t("toolbar.quote")} ${formatShortcut("Alt+Q")}`, <Quote size={14} />, () => toolbar.quote())}
+        {tool(`${t("toolbar.quote")} ${platformShortcut("Ctrl+Shift+Q", "⌥⌘Q")}`, <Quote size={14} />, () => toolbar.quote())}
         {sep}
-        {tool(`${t("toolbar.ul")} ${formatShortcut("Alt+U")}`, <List size={14} />, () => toolbar.bulletList())}
-        {tool(`${t("toolbar.ol")} ${formatShortcut("Alt+O")}`, <ListOrdered size={14} />, () => toolbar.orderedList())}
-        {tool(`${t("toolbar.task")} ${formatShortcut("Shift+X")}`, <ListTodo size={14} />, () => toolbar.taskList())}
+        {tool(`${t("toolbar.ul")} ${platformShortcut("Ctrl+Shift+]", "⌥⌘U")}`, <List size={14} />, () => toolbar.bulletList())}
+        {tool(`${t("toolbar.ol")} ${platformShortcut("Ctrl+Shift+[", "⌥⌘O")}`, <ListOrdered size={14} />, () => toolbar.orderedList())}
+        {tool(`${t("toolbar.task")} ${platformShortcut("Ctrl+Shift+X", "⌥⌘X")}`, <ListTodo size={14} />, () => toolbar.taskList())}
         {sep}
         {tool(`${t("toolbar.link")} ${formatShortcut("K")}`, <Link2 size={14} />, () => toolbar.link())}
-        {tool(`${t("toolbar.image")} ${formatShortcut("Shift+I")}`, <ImagePlus size={14} />, () => setImgOpen(true))}
+        {tool(`${t("toolbar.image")} ${platformShortcut("Ctrl+Shift+I", "⌃⌘I")}`, <ImagePlus size={14} />, () => setImgOpen(true))}
         <span className="relative shrink-0">
-          {tool(`${t("toolbar.table")} ${formatShortcut("Alt+T")}`, <Table2 size={14} />, () => setPickerOpen((o) => !o), pickerOpen)}
+          {tool(`${t("toolbar.table")} ${platformShortcut("Ctrl+T", "⌥⌘T")}`, <Table2 size={14} />, () => setPickerOpen((o) => !o), pickerOpen)}
           {pickerOpen && (
             <Suspense fallback={null}>
               <TablePicker
@@ -189,11 +189,11 @@ export function EditorArea() {
           )}
         </span>
         {tool(t("toolbar.hr"), <Minus size={14} />, () => toolbar.hr())}
-        {tool(`${t("toolbar.codeblock")} ${formatShortcut("Alt+C")}`, <Code2 size={14} />, () => toolbar.codeBlock())}
+        {tool(`${t("toolbar.codeblock")} ${platformShortcut("Ctrl+Shift+K", "⌥⌘C")}`, <Code2 size={14} />, () => toolbar.codeBlock())}
         {sep}
         {mode === "source" && tool(t("行号"), <Hash size={14} />, toggleLineNumbers, lineNumbers)}
-        {tool(t("toolbar.typewriter"), <AlignVerticalSpaceAround size={14} />, toggleTypewriter, typewriter)}
-        {tool(`${t("toolbar.focus")} ${formatShortcut("Shift+D")}`, <Focus size={14} />, toggleFocus, focusMode)}
+        {tool(`${t("toolbar.typewriter")} F9`, <AlignVerticalSpaceAround size={14} />, toggleTypewriter, typewriter)}
+        {tool(`${t("toolbar.focus")} F8`, <Focus size={14} />, toggleFocus, focusMode)}
       </div>
       )}
 

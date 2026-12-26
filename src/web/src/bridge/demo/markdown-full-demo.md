@@ -551,11 +551,11 @@ Bob-->Alice: I am good thanks!
 | `Ctrl + K` | 插入链接 |
 | `Ctrl + Shift + K` | 代码块 |
 | `Ctrl + Shift + M` | 数学公式块 |
-| `Ctrl + Shift + T` | 插入表格 |
+| `Ctrl + T` | 插入表格 |
 | `Ctrl + Shift + I` | 插入图片 |
 | `` Ctrl + Shift + ` `` | 行内代码 |
 | `Ctrl + /` | 切换源码模式 |
-| `Ctrl + Shift + D` | 删除当前行 |
+| `Ctrl + Shift + D` | 删除当前词 |
 | `Ctrl + Shift + V` | 粘贴为纯文本 |
 
 ## 19. 功能清单

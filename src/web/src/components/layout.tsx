@@ -32,8 +32,8 @@ import { shouldSuppressClick } from "./files/dragSession";
 const isMac = typeof navigator !== "undefined" && /Macintosh|Mac OS X/.test(navigator.userAgent);
 
 const ACTIVITY_ITEMS: { id: PanelId; label: string; icon: typeof Files; shortcut: string }[] = [
-  { id: "files", label: "文件", icon: Files, shortcut: isMac ? "⌘⇧2" : "Ctrl+Shift+2" },
-  { id: "outline", label: "大纲", icon: ListTree, shortcut: isMac ? "⌘⇧1" : "Ctrl+Shift+1" },
+  { id: "files", label: "文件", icon: Files, shortcut: isMac ? "⌃⌘2" : "Ctrl+Shift+2" },
+  { id: "outline", label: "大纲", icon: ListTree, shortcut: isMac ? "⌃⌘1" : "Ctrl+Shift+1" },
 ];
 
 export function ActivityBar() {
@@ -75,7 +75,7 @@ export function ActivityBar() {
             </Tooltip>
           );
         })}
-        <Tooltip label={`${t("nav.search")}  ⌘⇧F`} side="right">
+        <Tooltip label={`${t("nav.search")}  ${isMac ? "⇧⌘F" : "Ctrl+Shift+F"}`} side="right">
           <button
             aria-label={t("nav.search")}
             aria-pressed={globalSearchOpen}
@@ -96,7 +96,7 @@ export function ActivityBar() {
       </div>
       <div className="flex-1" />
       <ThemeModeButton />
-      <Tooltip label={`${t("nav.settings")}  ⌘,`} side="right">
+      <Tooltip label={`${t("nav.settings")}  ${isMac ? "⌘," : "Ctrl+,"}`} side="right">
         <button
           aria-label={t("nav.settings")}
           onClick={() => openSettings()}
@@ -221,7 +221,7 @@ export function PanelHeader({
         {title}
       </h2>
       {actions}
-      <Tooltip label={`${t("收起侧边栏")}  ${isMac ? "⌘\\ / ⌘⇧L" : "Ctrl+\\ / Ctrl+Shift+L"}`}>
+      <Tooltip label={`${t("收起侧边栏")}  ${isMac ? "⇧⌘L" : "Ctrl+Shift+L"}`}>
         <button
           aria-label={t("收起侧边栏")}
           onClick={toggleSidebar}
@@ -336,7 +336,7 @@ export function StatusBar() {
       {/* 左下角：默认隐藏，悬停该区域显现 */}
       <div className="group pointer-events-auto flex items-center gap-1 rounded-md px-1 py-0.5">
         <div className="flex items-center gap-1 opacity-0 transition-opacity duration-150 group-hover:opacity-100 group-focus-within:opacity-100">
-          <Tooltip label={chromeVisible ? `${t("status.collapseSidebar")}  ⌘\\` : `${t("status.expandSidebar")}  ⌘\\`} side="top">
+          <Tooltip label={chromeVisible ? `${t("status.collapseSidebar")}  ${isMac ? "⌥⌘\\" : "Ctrl+Alt+\\"}` : `${t("status.expandSidebar")}  ${isMac ? "⌥⌘\\" : "Ctrl+Alt+\\"}`} side="top">
             <button
               aria-label={chromeVisible ? t("status.collapseSidebar") : t("status.expandSidebar")}
               aria-pressed={chromeVisible}
@@ -346,7 +346,7 @@ export function StatusBar() {
               {chromeVisible ? <PanelLeftClose size={14} /> : <PanelLeft size={14} />}
             </button>
           </Tooltip>
-          <Tooltip label={editorMode === "edit" ? `${t("status.toggleSource")}  ⌘/` : `${t("status.toggleEdit")}  ⌘/`} side="top">
+          <Tooltip label={editorMode === "edit" ? `${t("status.toggleSource")}  ${isMac ? "⌘/" : "Ctrl+/"}` : `${t("status.toggleEdit")}  ${isMac ? "⌘/" : "Ctrl+/"}`} side="top">
             <button
               aria-label={editorMode === "edit" ? t("status.toggleSource") : t("status.toggleEdit")}
               onClick={() => setEditorMode(editorMode === "edit" ? "source" : "edit")}
@@ -381,12 +381,12 @@ export function StatusBar() {
               : "invisible max-w-0 opacity-0 group-hover:visible group-hover:max-w-[76px] group-hover:opacity-100"
           }`}
         >
-          <Tooltip label={`${t("status.focus")} ⌘⇧D`} side="top">
+          <Tooltip label={`${t("status.focus")} F8`} side="top">
             <button aria-label={t("status.focus")} aria-pressed={focusMode} onClick={toggleFocus} className={quickBtn(focusMode)}>
               <Focus size={13} />
             </button>
           </Tooltip>
-          <Tooltip label={t("status.typewriter")} side="top">
+          <Tooltip label={`${t("status.typewriter")} F9`} side="top">
             <button aria-label={t("status.typewriter")} aria-pressed={typewriter} onClick={toggleTypewriter} className={quickBtn(typewriter)}>
               <AlignVerticalSpaceAround size={13} />
             </button>

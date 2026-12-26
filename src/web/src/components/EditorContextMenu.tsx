@@ -43,6 +43,11 @@ export function formatShortcut(combo: string): string {
   }
 }
 
+/** 按平台直接返回 Typora 原版快捷键展示文案（macOS 与 Windows/Linux 键位不同时使用）。 */
+export function platformShortcut(win: string, mac: string): string {
+  return isMac ? mac : win;
+}
+
 function cmSelectedText(): string {
   const v = getCm6();
   if (!v) return "";
@@ -113,13 +118,13 @@ export function useEditorContextMenu({ isCodeFile = false }: { isCodeFile?: bool
     { id: "g-paste", label: t("ctx.paste"), shortcut: formatShortcut("V"), icon: <ClipboardPaste size={15} />, run: () => document.execCommand("paste") },
     { id: "g-bold", label: t("toolbar.bold"), shortcut: formatShortcut("B"), icon: <Bold size={15} />, run: () => toolbar.bold() },
     { id: "g-italic", label: t("toolbar.italic"), shortcut: formatShortcut("I"), icon: <Italic size={15} />, run: () => toolbar.italic() },
-    { id: "g-strike", label: t("toolbar.strike"), shortcut: formatShortcut("Shift+X"), icon: <Strikethrough size={15} />, run: () => toolbar.strikethrough() },
-    { id: "g-code", label: t("toolbar.inlineCode"), shortcut: formatShortcut("E"), icon: <Code2 size={15} />, run: () => toolbar.inlineCode() },
-    { id: "g-quote", label: t("toolbar.quote"), shortcut: formatShortcut("Alt+Q"), icon: <Quote size={15} />, run: () => toolbar.quote() },
-    { id: "g-codeblock", label: t("toolbar.codeblock"), shortcut: formatShortcut("Alt+C"), icon: <FileCode2 size={15} />, run: () => toolbar.codeBlock() },
+    { id: "g-strike", label: t("toolbar.strike"), shortcut: platformShortcut("Alt+Shift+5", "⌃⇧`"), icon: <Strikethrough size={15} />, run: () => toolbar.strikethrough() },
+    { id: "g-code", label: t("toolbar.inlineCode"), shortcut: platformShortcut("Ctrl+Shift+`", "⇧⌘`"), icon: <Code2 size={15} />, run: () => toolbar.inlineCode() },
+    { id: "g-quote", label: t("toolbar.quote"), shortcut: platformShortcut("Ctrl+Shift+Q", "⌥⌘Q"), icon: <Quote size={15} />, run: () => toolbar.quote() },
+    { id: "g-codeblock", label: t("toolbar.codeblock"), shortcut: platformShortcut("Ctrl+Shift+K", "⌥⌘C"), icon: <FileCode2 size={15} />, run: () => toolbar.codeBlock() },
     { id: "g-link", label: t("toolbar.link"), shortcut: formatShortcut("K"), icon: <Link2 size={15} />, run: () => toolbar.link() },
-    { id: "g-image", label: t("toolbar.image"), shortcut: formatShortcut("Shift+I"), icon: <ImagePlus size={15} />, run: () => toolbar.blankImage() },
-    { id: "g-table", label: t("toolbar.table"), shortcut: formatShortcut("Alt+T"), icon: <Table2 size={15} />, run: openTablePicker },
+    { id: "g-image", label: t("toolbar.image"), shortcut: platformShortcut("Ctrl+Shift+I", "⌃⌘I"), icon: <ImagePlus size={15} />, run: () => toolbar.blankImage() },
+    { id: "g-table", label: t("toolbar.table"), shortcut: platformShortcut("Ctrl+T", "⌥⌘T"), icon: <Table2 size={15} />, run: openTablePicker },
   ];
 
   const wsCfg = readConfig();
@@ -169,7 +174,7 @@ export function useEditorContextMenu({ isCodeFile = false }: { isCodeFile?: bool
     },
     { id: "sep-c2", label: "", separator: true },
     { id: "find", label: t("ctx.find"), shortcut: formatShortcut("F"), icon: <Search size={13} />, run: () => useFind.getState().setOpen(true) },
-    { id: "replace", label: t("ctx.replace"), shortcut: formatShortcut("R"), icon: <Replace size={13} />, run: () => useFind.getState().openReplace() },
+    { id: "replace", label: t("ctx.replace"), shortcut: formatShortcut("H"), icon: <Replace size={13} />, run: () => useFind.getState().openReplace() },
     { id: "sep-c3", label: "", separator: true },
     lineNumberItem,
     ...foldItems,
@@ -180,7 +185,7 @@ export function useEditorContextMenu({ isCodeFile = false }: { isCodeFile?: bool
     {
       id: "copyas", label: t("ctx.copyAs"), icon: <ClipboardCopy size={13} />,
       children: [
-        { id: "copymd", label: t("ctx.md"), icon: <Copy size={13} />, run: () => copySelectionAs("markdown") },
+        { id: "copymd", label: t("ctx.md"), shortcut: platformShortcut("Ctrl+Shift+C", "⇧⌘C"), icon: <Copy size={13} />, run: () => copySelectionAs("markdown") },
         { id: "copyhtml", label: t("ctx.htmlSource"), icon: <Code2 size={13} />, run: () => copySelectionAs("html") },
         { id: "copysemantic", label: t("ctx.semanticHtml"), icon: <Type size={13} />, run: () => copySelectionAs("semantic-html") },
         { id: "copyplain", label: t("ctx.plain"), icon: <Type size={13} />, run: () => copySelectionAs("plain") },
@@ -196,19 +201,19 @@ export function useEditorContextMenu({ isCodeFile = false }: { isCodeFile?: bool
         { id: "h3", label: t("toolbar.h3"), shortcut: formatShortcut("3"), icon: <Heading3 size={13} />, run: () => toolbar.heading(3) },
         { id: "h4", label: t("toolbar.h4"), shortcut: formatShortcut("4"), icon: <Heading4 size={13} />, run: () => toolbar.heading(4) },
         { id: "sep-p", label: "", separator: true },
-        { id: "ul", label: t("toolbar.ul"), shortcut: formatShortcut("Alt+U"), icon: <List size={13} />, run: () => toolbar.bulletList() },
-        { id: "ol", label: t("toolbar.ol"), shortcut: formatShortcut("Alt+O"), icon: <ListOrdered size={13} />, run: () => toolbar.orderedList() },
-        { id: "task", label: t("toolbar.task"), shortcut: formatShortcut("Shift+X"), icon: <ListTodo size={13} />, run: () => toolbar.taskList() },
+        { id: "ul", label: t("toolbar.ul"), shortcut: platformShortcut("Ctrl+Shift+]", "⌥⌘U"), icon: <List size={13} />, run: () => toolbar.bulletList() },
+        { id: "ol", label: t("toolbar.ol"), shortcut: platformShortcut("Ctrl+Shift+[", "⌥⌘O"), icon: <ListOrdered size={13} />, run: () => toolbar.orderedList() },
+        { id: "task", label: t("toolbar.task"), shortcut: platformShortcut("Ctrl+Shift+X", "⌥⌘X"), icon: <ListTodo size={13} />, run: () => toolbar.taskList() },
       ],
     },
     {
       id: "insert", label: t("ctx.insert"), icon: <ImagePlus size={13} />,
       children: [
         { id: "link", label: t("toolbar.link"), shortcut: formatShortcut("K"), icon: <Link2 size={13} />, run: () => toolbar.link() },
-        { id: "image", label: t("toolbar.image"), shortcut: formatShortcut("Shift+I"), icon: <ImagePlus size={13} />, run: () => toolbar.blankImage() },
-        { id: "table", label: t("toolbar.table"), shortcut: formatShortcut("Alt+T"), icon: <Table2 size={13} />, run: openTablePicker },
-        { id: "codeblock", label: t("toolbar.codeblock"), shortcut: formatShortcut("Alt+C"), icon: <FileCode2 size={13} />, run: () => toolbar.codeBlock() },
-        { id: "mathblock", label: t("ctx.mathBlock"), shortcut: formatShortcut("Alt+B"), icon: <Sigma size={13} />, run: () => toolbar.mathBlock() },
+        { id: "image", label: t("toolbar.image"), shortcut: platformShortcut("Ctrl+Shift+I", "⌃⌘I"), icon: <ImagePlus size={13} />, run: () => toolbar.blankImage() },
+        { id: "table", label: t("toolbar.table"), shortcut: platformShortcut("Ctrl+T", "⌥⌘T"), icon: <Table2 size={13} />, run: openTablePicker },
+        { id: "codeblock", label: t("toolbar.codeblock"), shortcut: platformShortcut("Ctrl+Shift+K", "⌥⌘C"), icon: <FileCode2 size={13} />, run: () => toolbar.codeBlock() },
+        { id: "mathblock", label: t("ctx.mathBlock"), shortcut: platformShortcut("Ctrl+Shift+M", "⌥⌘B"), icon: <Sigma size={13} />, run: () => toolbar.mathBlock() },
         { id: "diagram", label: t("ctx.diagram"), icon: <Workflow size={13} />, run: () => toolbar.diagram() },
         { id: "hr", label: t("toolbar.hr"), icon: <Minus size={13} />, run: () => toolbar.hr() },
       ],

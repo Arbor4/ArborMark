@@ -27,8 +27,8 @@ const STEPS: Step[] = [
   },
   {
     icon: Search,
-    zh: { title: "搜索与替换", body: ["⌘F 文件内搜索、⌘R 替换，双模式高亮定位。", "⌘⇧F 跨文件全局搜索，点击跳转并选中文件。", "选中文本可一键网络搜索（百度 / DeepSeek 等，可配置）。"] },
-    en: { title: "Search & replace", body: ["⌘F find, ⌘R replace with dual-mode highlights.", "⌘⇧F global search across files.", "Select text to web-search (Baidu / DeepSeek, configurable)."] },
+    zh: { title: "搜索与替换", body: ["⌘F 文件内搜索、⌘H 替换，双模式高亮定位。", "⇧⌘F 跨文件全局搜索，点击跳转并选中文件。", "选中文本可一键网络搜索（百度 / DeepSeek 等，可配置）。"] },
+    en: { title: "Search & replace", body: ["⌘F find, ⌘H replace with dual-mode highlights.", "⇧⌘F global search across files.", "Select text to web-search (Baidu / DeepSeek, configurable)."] },
   },
   {
     icon: ImageIcon,
@@ -113,7 +113,7 @@ function StepDemo({ step }: { step: number }) {
           <span className="rounded bg-accent-soft px-1.5 py-0.5 text-[10.5px] text-accent">{t("onboard.demo.replace")}</span>
         </div>
         <div className="mt-auto flex flex-wrap items-center gap-1.5">
-          <Kbd k="⌘F" /><Kbd k="⌘R" /><Kbd k="⌘⇧F" />
+          <Kbd k="⌘F" /><Kbd k="⌘H" /><Kbd k="⇧⌘F" />
         </div>
       </div>
     );
@@ -148,9 +148,9 @@ function StepDemo({ step }: { step: number }) {
   if (step === 4) {
     const cells: [string, string, typeof Settings2][] = [
       ["⌘,", t("onboard.demo.prefs"), Settings2],
-      ["⌘\\", t("onboard.demo.immersive"), Monitor],
-      ["⌘⇧D", t("onboard.demo.focus"), PenLine],
-      ["⌘+ / ⌘-", t("onboard.demo.zoom"), Search],
+      ["⌥⌘\\", t("onboard.demo.immersive"), Monitor],
+      ["F8", t("onboard.demo.focus"), PenLine],
+      ["⇧⌘= / ⇧⌘-", t("onboard.demo.zoom"), Search],
     ];
     return (
       <div className="grid h-[200px] grid-cols-2 gap-2 text-left">
@@ -177,7 +177,7 @@ function StepDemo({ step }: { step: number }) {
       <div className="flex-1 rounded-lg border border-line bg-panel p-3">
         <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">{t("onboard.demo.hotkeys")}</p>
         <div className="grid grid-cols-2 gap-x-3 gap-y-2 text-[11.5px] text-ink-secondary">
-          {([["⌘N", t("onboard.demo.new")], ["⌘P", t("onboard.demo.quick")], ["⌘S", t("onboard.demo.save")], ["⌘/", t("onboard.demo.view")]] as const).map(([k, label]) => (
+          {([["⌘N", t("onboard.demo.new")], ["⇧⌘O", t("onboard.demo.quick")], ["⌘S", t("onboard.demo.save")], ["⌘/", t("onboard.demo.view")]] as const).map(([k, label]) => (
             <span key={k} className="flex items-center gap-1.5"><Kbd k={k} /> {label}</span>
           ))}
         </div>
