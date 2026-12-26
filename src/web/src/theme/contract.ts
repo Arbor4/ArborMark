@@ -199,10 +199,10 @@ export const DEFAULT_TOKENS: Required<
   "--am-font-mono":
     '"SF Mono", "JetBrains Mono", "Cascadia Code", Consolas, "Liberation Mono", Menlo, monospace',
   "--am-editor-size": "16px",
-  "--am-editor-line-height": "1.75",
+  "--am-editor-line-height": "1.72",
   "--am-editor-width": "clamp(760px, 72%, 1160px)",
   "--am-radius": "8px",
-  "--am-radius-lg": "14px",
+  "--am-radius-lg": "16px",
   "--am-glass-blur": "0px",
   "--am-glass-surface": "transparent",
 };

@@ -27,6 +27,7 @@ body {
   overflow: hidden;
   -webkit-font-smoothing: antialiased;
   text-rendering: optimizeLegibility;
+  line-break: strict;
 }
 
 ::selection {
@@ -149,16 +150,16 @@ select:focus-visible {
 }
 
 .am-fade-in {
-  animation: am-fade-in 0.16s ease-out;
+  animation: am-fade-in 0.16s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .am-pop-in {
-  animation: am-pop-in 0.18s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: am-pop-in 0.18s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .am-slide-right {
-  animation: am-slide-right 0.18s ease-out;
+  animation: am-slide-right 0.18s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .am-toast-in {
-  animation: am-toast-in 0.22s cubic-bezier(0.16, 1, 0.3, 1);
+  animation: am-toast-in 0.22s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 @media (prefers-reduced-motion: reduce) {
