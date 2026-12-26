@@ -4,7 +4,8 @@
   contain: layout style;
   color: var(--am-text);
   font-family: var(--am-font-ui);
-  line-height: 1.75;
+  line-height: 1.72;
+  line-break: strict;
 }
 
 div:has(> .am-milkdown-host) {
@@ -31,19 +32,20 @@ div:has(> .am-milkdown-host) {
 .am-milkdown-host .ProseMirror h5,
 .am-milkdown-host .ProseMirror h6 {
   color: var(--am-md-heading);
-  font-weight: 700;
+  font-weight: 600;
   line-height: 1.3;
-  margin-top: 1.2em;
+  margin-top: 1.5em;
   margin-bottom: 0.5em;
+  text-wrap: balance;
   /* 大纲/跳转滚动后标题与工具栏之间保留呼吸空间 */
   scroll-margin-top: 28px;
 }
-.am-milkdown-host .ProseMirror h1 { font-size: 1.9em; }
-.am-milkdown-host .ProseMirror h2 { font-size: 1.5em; }
-.am-milkdown-host .ProseMirror h3 { font-size: 1.25em; }
-.am-milkdown-host .ProseMirror h4 { font-size: 1.1em; }
+.am-milkdown-host .ProseMirror h1 { font-size: 1.95em; letter-spacing: -0.015em; line-height: 1.25; }
+.am-milkdown-host .ProseMirror h2 { font-size: 1.45em; letter-spacing: -0.01em; }
+.am-milkdown-host .ProseMirror h3 { font-size: 1.2em; }
+.am-milkdown-host .ProseMirror h4 { font-size: 1.05em; }
 .am-milkdown-host .ProseMirror h5 { font-size: 1em; }
-.am-milkdown-host .ProseMirror h6 { font-size: 0.9em; color: var(--am-text-secondary); }
+.am-milkdown-host .ProseMirror h6 { font-size: 0.92em; color: var(--am-text-secondary); }
 .am-milkdown-host .ProseMirror p { margin: 0.5em 0; }
 /* 空文档占位提示（仅单个空段落且可编辑） */
 .am-milkdown-host[data-empty="true"] .ProseMirror > p:first-child { position: relative; }
@@ -62,17 +64,22 @@ div:has(> .am-milkdown-host) {
 .am-milkdown-host .ProseMirror a {
   color: var(--am-md-link);
   text-decoration: underline;
-  text-underline-offset: 3px;
+  text-decoration-color: color-mix(in srgb, var(--am-md-link) 42%, transparent);
+  text-underline-offset: 4px;
+  transition: text-decoration-color 0.15s cubic-bezier(0.22, 1, 0.36, 1);
 }
-.am-milkdown-host .ProseMirror strong { font-weight: 700; }
-.am-milkdown-host .ProseMirror mark { background: var(--am-accent-soft); padding: 0 3px; border-radius: 3px; }
+.am-milkdown-host .ProseMirror a:hover {
+  text-decoration-color: var(--am-md-link);
+}
+.am-milkdown-host .ProseMirror strong { font-weight: 600; }
+.am-milkdown-host .ProseMirror mark { background: var(--am-accent-soft); padding: 0 4px; border-radius: 4px; }
 
-/* 引用：经典风格——仅左边框 + 缩进，无背景卡片；嵌套靠边框 + 缩进区分（修复多层引用框） */
+/* 引用：经典风格——2px 左边栏 + 缩进，无背景卡片；嵌套靠边框透明度区分 */
 .am-milkdown-host .ProseMirror blockquote {
-  border-left: 3px solid var(--am-md-quote-border);
+  border-left: 2px solid var(--am-md-quote-border);
   background: transparent;
-  margin: 0.8em 0;
-  padding: 0.15em 0 0.15em 1em;
+  margin: 1em 0;
+  padding: 0.2em 0 0.2em 1em;
   border-radius: 0;
   color: var(--am-text-secondary);
 }
@@ -168,7 +175,7 @@ div:has(> .am-milkdown-host) {
 
 /* 表格 */
 .am-milkdown-host .ProseMirror > table {
-  margin: 0.8em 0;
+  margin: 1em 0;
 }
 .am-milkdown-host .ProseMirror table {
   border-collapse: collapse;
@@ -179,26 +186,27 @@ div:has(> .am-milkdown-host) {
 .am-milkdown-host .ProseMirror th,
 .am-milkdown-host .ProseMirror td {
   border: 1px solid var(--am-md-table-border);
-  padding: 7px 13px;
+  padding: 10px 16px;
   text-align: left;
 }
 .am-milkdown-host .ProseMirror th {
-  background: var(--am-accent-soft);
-  font-weight: 600;
+  background: var(--am-bg-sidebar);
+  font-weight: 500;
+  color: var(--am-text-secondary);
 }
 .am-milkdown-host .ProseMirror tbody tr:nth-child(even) {
-  background: color-mix(in srgb, var(--am-text) 3%, transparent);
+  background: color-mix(in srgb, var(--am-text) 2%, transparent);
 }
 .am-milkdown-host .ProseMirror .selectedCell {
   background: var(--am-accent-soft);
 }
 
-/* 分隔线 */
+/* 分隔线：1px 实线，去除渐变淡出 */
 .am-milkdown-host .ProseMirror hr {
   border: none;
-  height: 2px;
-  background: linear-gradient(90deg, transparent, var(--am-md-hr), transparent);
-  margin: 1.5em 0;
+  height: 1px;
+  background: var(--am-md-hr);
+  margin: 2em 0;
 }
 
 /* 图片 */
@@ -207,16 +215,16 @@ div:has(> .am-milkdown-host) {
   border-radius: var(--am-radius);
 }
 
-/* 数学公式 */
+/* 数学公式：中性纸面底色 */
 .am-milkdown-host .ProseMirror .math-block,
 .am-milkdown-host .ProseMirror [data-type="math_block"] {
   display: block;
   text-align: center;
-  padding: 12px;
-  margin: 0.8em 0;
-  background: color-mix(in srgb, var(--am-info) 5%, transparent);
+  padding: 16px 20px;
+  margin: 1em 0;
+  background: var(--am-bg-sidebar);
   border: 1px solid var(--am-border);
-  border-radius: var(--am-radius);
+  border-radius: 12px;
   overflow-x: auto;
 }
 .am-milkdown-host .ProseMirror .katex { font-size: 1.05em; }
@@ -251,21 +259,19 @@ div:has(> .am-milkdown-host) {
   user-select: none;
 }
 .am-diagram-pane-title {
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  font-size: 12px;
+  font-weight: 500;
   color: var(--am-text-muted);
 }
 .am-diagram-done {
-  font-size: 11px;
-  padding: 2px 14px;
-  border-radius: 5px;
+  font-size: 12px;
+  padding: 2px 12px;
+  border-radius: 6px;
   border: 1px solid var(--am-accent);
   background: var(--am-accent-soft);
   color: var(--am-accent);
   cursor: pointer;
-  transition: all 0.15s;
+  transition: background-color 0.15s cubic-bezier(0.22, 1, 0.36, 1), color 0.15s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .am-diagram-done:hover { background: var(--am-accent); color: var(--am-on-accent, #fff); }
 .am-diagram-code {
@@ -290,12 +296,10 @@ div:has(> .am-milkdown-host) {
 .am-diagram-preview-label {
   display: flex;
   align-items: center;
-  gap: 10px;
-  padding: 5px 12px;
-  font-size: 10.5px;
-  font-weight: 600;
-  letter-spacing: 0.06em;
-  text-transform: uppercase;
+  gap: 8px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 500;
   color: var(--am-text-muted);
   border-bottom: 1px dashed var(--am-border);
   background: color-mix(in srgb, var(--am-text) 2%, transparent);

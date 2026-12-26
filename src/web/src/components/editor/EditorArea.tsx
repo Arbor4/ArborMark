@@ -78,10 +78,10 @@ function EditorZoomHud() {
         setHovered(false);
         timerRef.current = setTimeout(() => setVisible(false), 900);
       }}
-      className="am-no-print am-pop-in pointer-events-auto absolute bottom-11 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-full border border-line bg-elevated/92 px-3.5 py-1.5 text-[12px] text-ink shadow-menu backdrop-blur-md"
+      className="am-no-print am-pop-in pointer-events-auto absolute bottom-11 left-1/2 z-40 flex -translate-x-1/2 items-center gap-2 rounded-xl border border-line-strong bg-elevated/95 px-3 py-1.5 text-[12px] text-ink shadow-menu backdrop-blur-md"
     >
-      <span className="font-semibold tabular-nums">{pct}%</span>
-      <span className="tabular-nums text-[11px] text-ink-muted">{fontSize}px</span>
+      <span className="font-mono font-medium tabular-nums">{pct}%</span>
+      <span className="font-mono text-[11px] tabular-nums text-ink-muted">{fontSize}px</span>
       {fontSize !== BASE_EDITOR_FONT_SIZE && (
         <button
           type="button"
@@ -89,7 +89,7 @@ function EditorZoomHud() {
             setFontSize(BASE_EDITOR_FONT_SIZE);
             bumpHud();
           }}
-          className="ml-0.5 rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-medium text-accent transition-colors hover:bg-accent hover:text-on-accent"
+          className="ml-0.5 rounded-md bg-accent-soft px-2 py-0.5 font-mono text-[11px] font-medium tabular-nums text-accent transition-[background-color,color] duration-150 hover:bg-accent hover:text-on-accent"
         >
           100%
         </button>
@@ -143,7 +143,7 @@ export function EditorArea() {
         aria-label={label}
         disabled={disabled}
         onClick={run}
-        className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md transition-colors disabled:opacity-30 ${
+        className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-[background-color,color,transform] duration-150 active:scale-[0.96] disabled:opacity-30 ${
           active ? "bg-accent-soft text-accent" : "text-ink-secondary hover:bg-hover hover:text-ink"
         }`}
       >
@@ -152,7 +152,7 @@ export function EditorArea() {
     </Tooltip>
   );
 
-  const sep = <span className="mx-0.5 h-4 w-px shrink-0 bg-line" aria-hidden="true" />;
+  const sep = <span className="mx-1 h-4 w-px shrink-0 bg-line" aria-hidden="true" />;
 
   const tip = (label: string, shortcutId?: string) => {
     const sc = shortcutId ? formatShortcutById(shortcutId) : "";
@@ -162,26 +162,26 @@ export function EditorArea() {
   return (
     <main className="relative flex min-w-0 flex-1 flex-col bg-editor" aria-label={t("编辑区")}>
       <EditorTabBar />
-      {/* 悬浮工具栏：只放工具按钮（保存走 Ctrl+S/菜单/自动保存）；窄窗口自动换行、始终居中 */}
+      {/* 悬浮工具栏：12px 外圆角 − 4px 内边距 = 8px 按钮圆角 */}
       {toolbarVisible && !isCodeFile && !previewKind && (
-      <div className="am-no-print am-glass absolute bottom-[44px] left-1/2 z-30 flex max-w-[calc(100%-20px)] -translate-x-1/2 flex-wrap items-center justify-center gap-x-0.5 gap-y-0.5 rounded-xl border border-line bg-elevated/95 px-1.5 py-1 shadow-menu backdrop-blur-md">
-        {tool(tip(t("toolbar.bold"), "format.strong"), <Bold size={14} />, () => toolbar.bold())}
-        {tool(tip(t("toolbar.italic"), "format.emphasis"), <Italic size={14} />, () => toolbar.italic())}
-        {tool(tip(t("toolbar.strike"), "format.strike"), <Strikethrough size={14} />, () => toolbar.strikethrough())}
-        {tool(tip(t("toolbar.inlineCode"), "format.code"), <Code2 size={14} />, () => toolbar.inlineCode())}
+      <div className="am-no-print am-glass absolute bottom-11 left-1/2 z-30 flex max-w-[calc(100%-24px)] -translate-x-1/2 flex-wrap items-center justify-center gap-0.5 rounded-xl border border-line-strong bg-elevated/95 p-1 shadow-menu backdrop-blur-md">
+        {tool(tip(t("toolbar.bold"), "format.strong"), <Bold size={16} strokeWidth={1.5} />, () => toolbar.bold())}
+        {tool(tip(t("toolbar.italic"), "format.emphasis"), <Italic size={16} strokeWidth={1.5} />, () => toolbar.italic())}
+        {tool(tip(t("toolbar.strike"), "format.strike"), <Strikethrough size={16} strokeWidth={1.5} />, () => toolbar.strikethrough())}
+        {tool(tip(t("toolbar.inlineCode"), "format.code"), <Code2 size={16} strokeWidth={1.5} />, () => toolbar.inlineCode())}
         {sep}
-        {tool(tip(t("toolbar.h1"), "paragraph.h1"), <Heading1 size={14} />, () => toolbar.heading(1))}
-        {tool(tip(t("toolbar.h2"), "paragraph.h2"), <Heading2 size={14} />, () => toolbar.heading(2))}
-        {tool(tip(t("toolbar.quote"), "paragraph.quote"), <Quote size={14} />, () => toolbar.quote())}
+        {tool(tip(t("toolbar.h1"), "paragraph.h1"), <Heading1 size={16} strokeWidth={1.5} />, () => toolbar.heading(1))}
+        {tool(tip(t("toolbar.h2"), "paragraph.h2"), <Heading2 size={16} strokeWidth={1.5} />, () => toolbar.heading(2))}
+        {tool(tip(t("toolbar.quote"), "paragraph.quote"), <Quote size={16} strokeWidth={1.5} />, () => toolbar.quote())}
         {sep}
-        {tool(tip(t("toolbar.ul"), "paragraph.unorderedList"), <List size={14} />, () => toolbar.bulletList())}
-        {tool(tip(t("toolbar.ol"), "paragraph.orderedList"), <ListOrdered size={14} />, () => toolbar.orderedList())}
-        {tool(tip(t("toolbar.task"), "paragraph.taskList"), <ListTodo size={14} />, () => toolbar.taskList())}
+        {tool(tip(t("toolbar.ul"), "paragraph.unorderedList"), <List size={16} strokeWidth={1.5} />, () => toolbar.bulletList())}
+        {tool(tip(t("toolbar.ol"), "paragraph.orderedList"), <ListOrdered size={16} strokeWidth={1.5} />, () => toolbar.orderedList())}
+        {tool(tip(t("toolbar.task"), "paragraph.taskList"), <ListTodo size={16} strokeWidth={1.5} />, () => toolbar.taskList())}
         {sep}
-        {tool(tip(t("toolbar.link"), "format.link"), <Link2 size={14} />, () => toolbar.link())}
-        {tool(tip(t("toolbar.image"), "format.image"), <ImagePlus size={14} />, () => setImgOpen(true))}
+        {tool(tip(t("toolbar.link"), "format.link"), <Link2 size={16} strokeWidth={1.5} />, () => toolbar.link())}
+        {tool(tip(t("toolbar.image"), "format.image"), <ImagePlus size={16} strokeWidth={1.5} />, () => setImgOpen(true))}
         <span className="relative shrink-0">
-          {tool(tip(t("toolbar.table"), "paragraph.table"), <Table2 size={14} />, () => setPickerOpen((o) => !o), pickerOpen)}
+          {tool(tip(t("toolbar.table"), "paragraph.table"), <Table2 size={16} strokeWidth={1.5} />, () => setPickerOpen((o) => !o), pickerOpen)}
           {pickerOpen && (
             <Suspense fallback={null}>
               <TablePicker
@@ -194,12 +194,12 @@ export function EditorArea() {
             </Suspense>
           )}
         </span>
-        {tool(t("toolbar.hr"), <Minus size={14} />, () => toolbar.hr())}
-        {tool(tip(t("toolbar.codeblock"), "paragraph.codeBlock"), <Code2 size={14} />, () => toolbar.codeBlock())}
+        {tool(t("toolbar.hr"), <Minus size={16} strokeWidth={1.5} />, () => toolbar.hr())}
+        {tool(tip(t("toolbar.codeblock"), "paragraph.codeBlock"), <Code2 size={16} strokeWidth={1.5} />, () => toolbar.codeBlock())}
         {sep}
-        {mode === "source" && tool(t("行号"), <Hash size={14} />, toggleLineNumbers, lineNumbers)}
-        {tool(tip(t("toolbar.typewriter"), "view.typewriterMode"), <AlignVerticalSpaceAround size={14} />, toggleTypewriter, typewriter)}
-        {tool(tip(t("toolbar.focus"), "view.focusMode"), <Focus size={14} />, toggleFocus, focusMode)}
+        {mode === "source" && tool(t("行号"), <Hash size={16} strokeWidth={1.5} />, toggleLineNumbers, lineNumbers)}
+        {tool(tip(t("toolbar.typewriter"), "view.typewriterMode"), <AlignVerticalSpaceAround size={16} strokeWidth={1.5} />, toggleTypewriter, typewriter)}
+        {tool(tip(t("toolbar.focus"), "view.focusMode"), <Focus size={16} strokeWidth={1.5} />, toggleFocus, focusMode)}
       </div>
       )}
 

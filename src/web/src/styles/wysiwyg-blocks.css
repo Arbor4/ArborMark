@@ -12,38 +12,36 @@
 
 /* 代码块卡片 */
 .am-wysiwyg-code {
-  margin: 10px 0;
+  margin: 16px 0;
   border: 1px solid var(--am-border);
-  border-radius: var(--am-radius);
+  border-radius: 12px;
   overflow: hidden;
   background: var(--am-md-code-bg);
-  box-shadow: 0 1px 3px color-mix(in srgb, var(--am-text) 6%, transparent);
 }
 .am-code-header {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 5px 12px;
-  background: color-mix(in srgb, var(--am-text) 5%, transparent);
+  min-height: 36px;
+  padding: 4px 12px 4px 16px;
+  background: color-mix(in srgb, var(--am-text) 4%, transparent);
   border-bottom: 1px solid var(--am-border);
 }
 .am-code-lang {
   font-family: var(--am-font-mono);
-  font-size: 11px;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+  font-size: 12px;
   color: var(--am-text-muted);
 }
 .am-code-copy {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  font-size: 11px;
+  font-size: 12px;
   color: var(--am-text-secondary);
   padding: 2px 8px;
-  border-radius: 5px;
+  border-radius: 6px;
   border: 1px solid transparent;
-  transition: all 0.15s ease;
+  transition: background-color 0.15s cubic-bezier(0.22, 1, 0.36, 1), border-color 0.15s cubic-bezier(0.22, 1, 0.36, 1), color 0.15s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .am-code-copy:hover {
   background: var(--am-bg-hover);
@@ -55,11 +53,11 @@
 }
 .am-wysiwyg-code pre {
   margin: 0;
-  padding: 12px 16px;
+  padding: 16px;
   overflow-x: auto;
   font-family: var(--am-font-mono);
   font-size: 0.86em;
-  line-height: 1.6;
+  line-height: 1.65;
 }
 .am-wysiwyg-code code {
   font-family: inherit;
@@ -97,10 +95,10 @@
 
 /* 表格 */
 .am-wysiwyg-table {
-  margin: 12px 0;
+  margin: 16px 0;
   overflow-x: auto;
   border: 1px solid var(--am-border);
-  border-radius: var(--am-radius);
+  border-radius: 12px;
 }
 .am-wysiwyg-table table {
   border-collapse: collapse;
@@ -111,16 +109,16 @@
 .am-wysiwyg-table th,
 .am-wysiwyg-table td {
   border: 1px solid var(--am-md-table-border);
-  padding: 7px 13px;
+  padding: 10px 16px;
   text-align: left;
 }
 .am-wysiwyg-table th {
-  background: var(--am-accent-soft);
-  font-weight: 600;
-  color: var(--am-md-heading);
+  background: var(--am-bg-sidebar);
+  font-weight: 500;
+  color: var(--am-text-secondary);
 }
 .am-wysiwyg-table tbody tr:nth-child(even) {
-  background: color-mix(in srgb, var(--am-text) 3%, transparent);
+  background: color-mix(in srgb, var(--am-text) 2%, transparent);
 }
 .am-wysiwyg-table tbody tr:hover {
   background: var(--am-bg-hover);
@@ -143,28 +141,27 @@
   color: var(--am-text) !important;
 }
 .am-milkdown-host .ProseMirror .am-wysiwyg-table table th,
+.am-milkdown-host .ProseMirror .am-table-wrap table th {
+  background: var(--am-bg-sidebar) !important;
+  color: var(--am-text-secondary) !important;
+}
 .am-milkdown-host .ProseMirror .am-wysiwyg-table table .selectedCell,
-.am-milkdown-host .ProseMirror .am-table-wrap table th,
 .am-milkdown-host .ProseMirror .am-table-wrap table .selectedCell {
   background: var(--am-accent-soft) !important;
 }
-.am-milkdown-host .ProseMirror .am-wysiwyg-table table th,
-.am-milkdown-host .ProseMirror .am-table-wrap table th {
-  color: var(--am-md-heading) !important;
-}
 /* 框线表格：斑马纹 + 行悬浮，提升长表可读性 */
-.am-table-wrap table tbody tr { transition: background-color 0.12s ease; }
-.am-table-wrap table tbody tr:nth-child(even) { background: color-mix(in srgb, var(--am-text) 3%, transparent); }
+.am-table-wrap table tbody tr { transition: background-color 0.15s cubic-bezier(0.22, 1, 0.36, 1); }
+.am-table-wrap table tbody tr:nth-child(even) { background: color-mix(in srgb, var(--am-text) 2%, transparent); }
 .am-table-wrap table tbody tr:hover { background: var(--am-bg-hover); }
 
 /* 数学公式 */
 .am-wysiwyg-math.am-math-block {
-  margin: 14px 0;
-  padding: 14px 18px;
+  margin: 16px 0;
+  padding: 16px 20px;
   text-align: center;
-  background: color-mix(in srgb, var(--am-info) 5%, transparent);
+  background: var(--am-bg-sidebar);
   border: 1px solid var(--am-border);
-  border-radius: var(--am-radius);
+  border-radius: 12px;
   overflow-x: auto;
 }
 .am-wysiwyg-math.am-math-inline {
@@ -413,11 +410,11 @@
 .am-editor-host .tok-quote {
   background: var(--am-md-quote-bg);
 }
-/* 分隔线渲染为渐变细线 */
+/* 分隔线渲染为 1px 实线 */
 .am-editor-host .tok-hr {
   color: transparent;
-  background: linear-gradient(90deg, transparent, var(--am-md-hr), transparent);
-  background-size: 100% 2px;
+  background: var(--am-md-hr);
+  background-size: 100% 1px;
   background-position: center;
   background-repeat: no-repeat;
 }
