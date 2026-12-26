@@ -4,7 +4,6 @@ import {
   TreePine,
   Download,
   Upload,
-  Sparkles,
   Trash2,
   Compass,
   RotateCcw,
@@ -670,59 +669,53 @@ export function AboutSettings() {
         aria-label={t("about.celebrate")}
         title={t("about.celebrate")}
         onClick={(e) => celeb.current?.fire(e.clientX, e.clientY)}
-        className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-accent-soft text-accent transition-transform hover:scale-105 active:scale-95"
+        className="mb-4 flex h-16 w-16 items-center justify-center rounded-2xl bg-accent-soft text-accent transition-transform duration-150 active:scale-[0.97]"
       >
-        <TreePine size={30} strokeWidth={1.6} />
+        <TreePine size={28} strokeWidth={1.5} />
       </button>
       <h2 className="text-[18px] font-semibold text-ink">ArborMark</h2>
-      <p className="mt-1 text-[12px] text-ink-muted">{t("about.version")}</p>
-      <p className="mt-4 max-w-[360px] text-[12.5px] leading-relaxed text-ink-secondary">
+      <p className="mt-1 font-mono text-[12px] tabular-nums text-ink-muted">{t("about.version")}</p>
+      <p className="mt-4 max-w-[360px] text-[13px] leading-relaxed text-ink-secondary">
         {t("about.body")}
       </p>
-      <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
+      <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
         <button
           onClick={() => window.dispatchEvent(new CustomEvent("am:onboarding"))}
-          className="flex items-center gap-1.5 rounded-md border border-line px-3 py-1.5 text-[12px] text-ink-secondary transition-colors hover:bg-hover hover:text-ink"
+          className="flex h-8 items-center gap-1.5 rounded-lg border border-line px-3 text-[12.5px] text-ink-secondary transition-[background-color,color] duration-150 hover:bg-hover hover:text-ink"
         >
-          <Compass size={13} /> {t("about.reopen")}
-        </button>
-        <button
-          onClick={() => celeb.current?.fire()}
-          className="flex items-center gap-1.5 rounded-md border border-line px-3 py-1.5 text-[12px] text-ink-secondary transition-colors hover:bg-hover hover:text-ink"
-        >
-          <Sparkles size={13} /> {t("about.celebrate")}
+          <Compass size={14} strokeWidth={1.5} /> {t("about.reopen")}
         </button>
         {phase === "downloaded" ? (
           <button
             onClick={() => installUpdate()}
-            className="flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-[12px] font-medium text-on-accent transition-colors hover:bg-accent-hover"
+            className="flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3 text-[12.5px] font-medium text-on-accent transition-[background-color] duration-150 hover:bg-accent-hover"
           >
-            <ArrowUpCircle size={13} /> {t("立即安装")}
+            <ArrowUpCircle size={14} strokeWidth={1.5} /> {t("立即安装")}
           </button>
         ) : phase === "downloading" || phase === "verifying" ? (
           <button
             onClick={openModal}
-            className="flex items-center gap-1.5 rounded-md bg-accent-soft px-3 py-1.5 text-[12px] font-medium text-accent transition-colors hover:opacity-90"
+            className="flex h-8 items-center gap-1.5 rounded-lg bg-accent-soft px-3 text-[12.5px] font-medium text-accent transition-opacity duration-150 hover:opacity-90"
           >
-            <Loader2 size={13} className="animate-spin" /> {t("查看下载进度")}
+            <Loader2 size={14} strokeWidth={1.5} className="animate-spin" /> {t("查看下载进度")}
           </button>
         ) : info?.hasUpdate ? (
           <button
             onClick={() => startDownload()}
-            className="flex items-center gap-1.5 rounded-md bg-accent px-3 py-1.5 text-[12px] font-medium text-on-accent transition-colors hover:bg-accent-hover"
+            className="flex h-8 items-center gap-1.5 rounded-lg bg-accent px-3 text-[12.5px] font-medium text-on-accent transition-[background-color] duration-150 hover:bg-accent-hover"
           >
-            <Download size={13} /> {t("立即更新")} v{info.latestVersion}
+            <Download size={14} strokeWidth={1.5} /> {t("立即更新")} v{info.latestVersion}
           </button>
         ) : (
           <button
             onClick={() => checkForUpdates(true)}
-            className="flex items-center gap-1.5 rounded-md border border-line px-3 py-1.5 text-[12px] text-ink-secondary transition-colors hover:bg-hover hover:text-ink"
+            className="flex h-8 items-center gap-1.5 rounded-lg border border-line px-3 text-[12.5px] text-ink-secondary transition-[background-color,color] duration-150 hover:bg-hover hover:text-ink"
           >
-            <RefreshCw size={13} className={phase === "checking" ? "animate-spin" : ""} /> {t("检查更新")}
+            <RefreshCw size={14} strokeWidth={1.5} className={phase === "checking" ? "animate-spin" : ""} /> {t("检查更新")}
           </button>
         )}
       </div>
-      <p className="mt-6 text-[11px] text-ink-muted">GPL-3.0-or-later · ArborMark Team</p>
+      <p className="mt-6 font-mono text-[11px] text-ink-muted">GPL-3.0-or-later · ArborMark Team</p>
     </div>
   );
 }

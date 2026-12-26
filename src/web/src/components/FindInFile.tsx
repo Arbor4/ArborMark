@@ -52,7 +52,7 @@ export function FindInFile() {
     <div
       role="search"
       aria-label="文件内搜索与替换"
-      className="am-no-print am-glass absolute left-1/2 top-2 z-40 -translate-x-1/2 rounded-lg border border-line bg-elevated/95 px-2 py-1.5 shadow-menu backdrop-blur-md"
+      className="am-no-print am-glass absolute left-1/2 top-2 z-40 -translate-x-1/2 rounded-xl border border-line-strong bg-elevated/95 p-1.5 shadow-menu backdrop-blur-md"
     >
       <div className="flex items-center gap-1">
         <Tooltip label={`${t("find.toggleReplace")} ${replaceLabel}`} side="bottom">
@@ -60,11 +60,11 @@ export function FindInFile() {
             aria-label={t("find.toggleReplace")}
             aria-pressed={replaceMode}
             onClick={toggleReplace}
-            className={`flex h-6 w-6 shrink-0 items-center justify-center rounded-md transition-colors hover:bg-hover ${
-              replaceMode ? "text-accent" : "text-ink-secondary hover:text-ink"
+            className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-md transition-[background-color,color] duration-150 hover:bg-hover ${
+              replaceMode ? "text-accent" : "text-ink-muted hover:text-ink"
             }`}
           >
-            <ChevronRight size={13} className={`transition-transform duration-150 ${replaceMode ? "rotate-90" : ""}`} />
+            <ChevronRight size={14} strokeWidth={1.5} className={`transition-transform duration-150 ${replaceMode ? "rotate-90" : ""}`} />
           </button>
         </Tooltip>
         <input
@@ -87,9 +87,9 @@ export function FindInFile() {
           }}
           placeholder={t("find.placeholder")}
           aria-label={t("find.placeholder")}
-          className="h-6 w-52 rounded-md border border-line bg-field px-2 text-[12px] text-ink outline-none placeholder:text-ink-muted focus:border-accent"
+          className="h-7 w-52 rounded-md border border-line bg-field px-2.5 text-[12.5px] text-ink outline-none placeholder:text-ink-muted focus:border-accent"
         />
-        <span className="min-w-[52px] text-center text-[11px] tabular-nums text-ink-secondary" aria-live="polite">
+        <span className="min-w-[52px] text-center font-mono text-[12px] tabular-nums text-ink-muted" aria-live="polite">
           {query ? (count ? `${index + 1}/${count}` : "0/0") : ""}
         </span>
         <Tooltip label={`${t("find.prev")} ⇧↵`} side="bottom">
@@ -97,9 +97,9 @@ export function FindInFile() {
             aria-label={t("find.prev")}
             disabled={!count}
             onClick={() => useFind.getState().prev()}
-            className="flex h-6 w-6 items-center justify-center rounded-md text-ink-secondary transition-colors hover:bg-hover hover:text-ink disabled:opacity-30"
+            className="flex h-7 w-7 items-center justify-center rounded-md text-ink-muted transition-[background-color,color] duration-150 hover:bg-hover hover:text-ink disabled:opacity-30"
           >
-            <ChevronUp size={13} />
+            <ChevronUp size={14} strokeWidth={1.5} />
           </button>
         </Tooltip>
         <Tooltip label={`${t("find.next")} ↵`} side="bottom">
@@ -107,9 +107,9 @@ export function FindInFile() {
             aria-label={t("find.next")}
             disabled={!count}
             onClick={() => useFind.getState().next()}
-            className="flex h-6 w-6 items-center justify-center rounded-md text-ink-secondary transition-colors hover:bg-hover hover:text-ink disabled:opacity-30"
+            className="flex h-7 w-7 items-center justify-center rounded-md text-ink-muted transition-[background-color,color] duration-150 hover:bg-hover hover:text-ink disabled:opacity-30"
           >
-            <ChevronDown size={13} />
+            <ChevronDown size={14} strokeWidth={1.5} />
           </button>
         </Tooltip>
         <Tooltip label={t("find.case")} side="bottom">
@@ -117,26 +117,26 @@ export function FindInFile() {
             aria-label={t("find.case")}
             aria-pressed={caseSensitive}
             onClick={() => useFind.getState().toggleCase()}
-            className={`flex h-6 w-6 items-center justify-center rounded-md transition-colors hover:bg-hover ${
-              caseSensitive ? "bg-accent-soft text-accent" : "text-ink-secondary hover:text-ink"
+            className={`flex h-7 w-7 items-center justify-center rounded-md transition-[background-color,color] duration-150 hover:bg-hover ${
+              caseSensitive ? "bg-accent-soft text-accent" : "text-ink-muted hover:text-ink"
             }`}
           >
-            <CaseSensitive size={13} />
+            <CaseSensitive size={14} strokeWidth={1.5} />
           </button>
         </Tooltip>
         <Tooltip label={`${t("find.close")} Esc`} side="bottom">
           <button
             aria-label={t("find.close")}
             onClick={() => useFind.getState().close()}
-            className="flex h-6 w-6 items-center justify-center rounded-md text-ink-secondary transition-colors hover:bg-hover hover:text-ink"
+            className="flex h-7 w-7 items-center justify-center rounded-md text-ink-muted transition-[background-color,color] duration-150 hover:bg-hover hover:text-ink"
           >
-            <X size={13} />
+            <X size={14} strokeWidth={1.5} />
           </button>
         </Tooltip>
       </div>
       {replaceMode && (
         <div className="mt-1.5 flex items-center gap-1">
-          <span className="w-6 shrink-0" aria-hidden="true" />
+          <span className="w-7 shrink-0" aria-hidden="true" />
           <input
             ref={replaceRef}
             value={replaceText}
@@ -157,14 +157,14 @@ export function FindInFile() {
             }}
             placeholder={t("find.replacePlaceholder")}
             aria-label={t("find.replacePlaceholder")}
-            className="h-6 w-52 rounded-md border border-line bg-field px-2 text-[12px] text-ink outline-none placeholder:text-ink-muted focus:border-accent"
+            className="h-7 w-52 rounded-md border border-line bg-field px-2.5 text-[12.5px] text-ink outline-none placeholder:text-ink-muted focus:border-accent"
           />
           <Tooltip label={`${t("find.replace")} ↵`} side="bottom">
             <button
               aria-label={t("find.replace")}
               disabled={!count || readonly}
               onClick={() => replaceCurrent()}
-              className="h-6 shrink-0 rounded-md border border-line px-2 text-[11px] text-ink-secondary transition-colors hover:bg-hover hover:text-ink disabled:opacity-30"
+              className="h-7 shrink-0 rounded-md border border-line px-2.5 text-[12px] text-ink-secondary transition-[background-color,color] duration-150 hover:bg-hover hover:text-ink disabled:opacity-30"
             >
               {t("替换")}
             </button>
@@ -174,7 +174,7 @@ export function FindInFile() {
               aria-label={t("find.replaceAll")}
               disabled={!count || readonly}
               onClick={() => replaceAll()}
-              className="h-6 shrink-0 rounded-md border border-line px-2 text-[11px] text-ink-secondary transition-colors hover:bg-hover hover:text-ink disabled:opacity-30"
+              className="h-7 shrink-0 rounded-md border border-line px-2.5 text-[12px] text-ink-secondary transition-[background-color,color] duration-150 hover:bg-hover hover:text-ink disabled:opacity-30"
             >
               {t("全部替换")}
             </button>

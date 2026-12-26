@@ -86,37 +86,37 @@ export function SettingsPanel() {
 
   return (
     <Modal open={open} onClose={close} width={820} labelledBy="settings-title">
-      <div className="relative flex h-[620px] max-h-[85vh]">
+      <div className="relative flex h-[624px] max-h-[85vh]">
         {/* 左侧导航：查找框 + 分组列表 */}
-        <nav className="flex w-[184px] shrink-0 flex-col gap-0.5 border-r border-line bg-panel p-2.5" aria-label={t("设置分类")}>
-          <p id="settings-title" className="mb-2 px-2 pt-1 text-[13px] font-semibold text-ink">
+        <nav className="flex w-[200px] shrink-0 flex-col gap-1 border-r border-line bg-panel px-2 pt-4 pb-3" aria-label={t("设置分类")}>
+          <p id="settings-title" className="mb-2 px-2 text-[14px] font-semibold text-ink">
             {t("settings.title")}
           </p>
-          <div className="relative mb-2">
-            <Search size={12} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted" />
+          <div className="relative mx-1 mb-2">
+            <Search size={14} strokeWidth={1.5} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted" />
             <input
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              placeholder={t("查找设置…")}
-              aria-label={t("查找设置…")}
-              className="h-7 w-full rounded-md border border-line bg-field pl-7 pr-6 text-[11.5px] text-ink outline-none focus:border-accent"
+              placeholder={t("查找设置")}
+              aria-label={t("查找设置")}
+              className="h-8 w-full rounded-lg border border-line bg-field pl-8 pr-6 text-[12.5px] text-ink outline-none focus:border-accent"
             />
             {query && (
               <button
                 type="button"
                 aria-label={t("清除搜索")}
                 onClick={() => setQuery("")}
-                className="absolute right-1.5 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink"
+                className="absolute right-2 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink"
               >
-                <X size={11} />
+                <X size={12} strokeWidth={1.5} />
               </button>
             )}
           </div>
 
           {query.trim() ? (
-            <div className="min-h-0 flex-1 overflow-y-auto space-y-1">
+            <div className="min-h-0 flex-1 space-y-1 overflow-y-auto">
               {matches.length === 0 ? (
-                <p className="px-2 py-3 text-[11px] text-ink-muted">{t("无匹配设置项")}</p>
+                <p className="px-2 py-3 text-[12px] text-ink-muted">{t("无匹配设置项")}</p>
               ) : (
                 matches.map((m, i) => {
                   const tabMeta = TABS.find((tb) => tb.id === m.tab);
@@ -127,12 +127,12 @@ export function SettingsPanel() {
                         openSettings(m.tab);
                         setQuery("");
                       }}
-                      className={`w-full rounded-md px-2 py-1.5 text-left transition-colors ${
-                        tab === m.tab ? "bg-accent-soft text-accent" : "hover:bg-hover text-ink-secondary hover:text-ink"
+                      className={`w-full rounded-lg px-2.5 py-1.5 text-left transition-[background-color,color] duration-150 ${
+                        tab === m.tab ? "bg-accent-soft text-accent" : "text-ink-secondary hover:bg-hover hover:text-ink"
                       }`}
                     >
-                      <span className="block truncate text-[11.5px] font-medium">{t(m.title)}</span>
-                      {tabMeta && <span className="block text-[10px] text-ink-muted">{t(tabMeta.label)}</span>}
+                      <span className="block truncate text-[12.5px] font-medium">{t(m.title)}</span>
+                      {tabMeta && <span className="block text-[11px] text-ink-muted">{t(tabMeta.label)}</span>}
                     </button>
                   );
                 })
@@ -145,17 +145,17 @@ export function SettingsPanel() {
                 const showDivider = idx > 0 && TABS[idx - 1].group !== tb.group;
                 return (
                   <div key={tb.id}>
-                    {showDivider && <div className="mx-1.5 my-1.5 h-px bg-line" aria-hidden="true" />}
+                    {showDivider && <div className="mx-2 my-1.5 h-px bg-line" aria-hidden="true" />}
                     <button
                       onClick={() => openSettings(tb.id)}
                       aria-current={tab === tb.id}
-                      className={`flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-left text-[12.5px] transition-colors ${
+                      className={`flex h-8 w-full items-center gap-2.5 rounded-lg px-2.5 text-left text-[13px] transition-[background-color,color] duration-150 ${
                         tab === tb.id
                           ? "bg-accent-soft font-medium text-accent"
                           : "text-ink-secondary hover:bg-hover hover:text-ink"
                       }`}
                     >
-                      <Icon size={14} /> {t(tb.label)}
+                      <Icon size={16} strokeWidth={1.5} /> {t(tb.label)}
                     </button>
                   </div>
                 );
@@ -163,20 +163,20 @@ export function SettingsPanel() {
               <span className="flex-1" />
             </>
           )}
-          <p className="px-2 pt-1 text-[10px] text-ink-muted">ArborMark 4.0</p>
+          <p className="px-2.5 pt-2 font-mono text-[12px] tabular-nums text-ink-muted">ArborMark 4.0</p>
         </nav>
 
         {/* 固定关闭按钮：不随右侧设置内容滚动 */}
         <button
           aria-label={t("关闭设置")}
           onClick={close}
-          className="absolute right-4 top-3.5 z-10 flex h-7 w-7 items-center justify-center rounded-md bg-elevated/90 text-ink-muted transition-colors hover:bg-hover hover:text-ink"
+          className="absolute right-4 top-4 z-10 flex h-7 w-7 items-center justify-center rounded-md bg-elevated/90 text-ink-muted transition-[background-color,color] duration-150 hover:bg-hover hover:text-ink"
         >
-          <X size={15} />
+          <X size={16} strokeWidth={1.5} />
         </button>
 
         {/* 右侧内容 */}
-        <div className="min-w-0 flex-1 overflow-y-auto p-5">
+        <div className="min-w-0 flex-1 overflow-y-auto p-6">
           {tab === "file" && <FileSettings />}
           {tab === "editor" && <EditorSettings />}
           {tab === "image" && <ImageSettings />}

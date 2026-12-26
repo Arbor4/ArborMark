@@ -457,7 +457,7 @@ export function Modal({
         role="dialog"
         aria-modal="true"
         aria-labelledby={labelledBy}
-        className="am-pop-in am-glass max-h-[86vh] w-full overflow-hidden rounded-lg border border-line bg-elevated shadow-modal"
+        className="am-pop-in am-glass max-h-[86vh] w-full overflow-hidden rounded-2xl border border-line-strong bg-elevated shadow-modal"
         style={{ maxWidth: width }}
       >
         {children}
@@ -609,15 +609,15 @@ export function Switch({
       onClick={() => {
         if (!disabled) onChange(!checked);
       }}
-      className={`relative h-[20px] w-[36px] shrink-0 rounded-full transition-colors duration-200 ${
+      className={`relative h-[20px] w-[36px] shrink-0 rounded-full transition-[background-color] duration-150 ${
         disabled ? "cursor-not-allowed opacity-45" : ""
       } ${
         checked ? "bg-accent" : "bg-line-strong"
       }`}
     >
       <span
-        className={`absolute top-[2px] h-4 w-4 rounded-full shadow-sm transition-all duration-200 ${
-          checked ? "left-[18px] bg-on-accent" : "left-[2px] bg-white"
+        className={`absolute left-[2px] top-[2px] h-4 w-4 rounded-full shadow-sm transition-transform duration-150 ${
+          checked ? "translate-x-4 bg-on-accent" : "translate-x-0 bg-white"
         }`}
       />
     </button>

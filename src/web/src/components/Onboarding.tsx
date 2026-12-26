@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from "react";
-import { TreePine, PenLine, Search, Image as ImageIcon, Palette, PartyPopper, ChevronLeft, ChevronRight, Sun, Moon, Monitor, Check, ArrowUp, ArrowDown, Code2, Sigma, Workflow, Settings2 } from "lucide-react";
+import { TreePine, PenLine, Search, Image as ImageIcon, Palette, ChevronLeft, ChevronRight, Sun, Moon, Monitor, Check, ArrowUp, ArrowDown, Settings2 } from "lucide-react";
 import { useLang } from "@/bridge/i18n";
 import { useUi } from "@/stores/ui";
 import { getAllThemes, getCurrentThemeId, getThemeMode, setThemeMode, applyTheme, isDarkActive, subscribeThemes, resolveTokens } from "@/theme/registry";
@@ -17,8 +17,8 @@ interface Step { icon: typeof TreePine; zh: { title: string; body: string[] }; e
 const STEPS: Step[] = [
   {
     icon: TreePine,
-    zh: { title: "欢迎使用 ArborMark", body: ["一款轻量、现代的本地 Markdown 编辑器。", "所见即所得：输入即渲染，无需切换预览。", "你的文档只保存在本机，隐私安全。"] },
-    en: { title: "Welcome to ArborMark", body: ["A lightweight, modern local Markdown editor.", "WYSIWYG: type and see rendering instantly.", "Your documents stay on your device."] },
+    zh: { title: "ArborMark", body: ["一款轻量、专注的本地 Markdown 编辑器。", "所见即所得：输入即渲染，无需切换预览。", "你的文档只保存在本机目录中。"] },
+    en: { title: "ArborMark", body: ["A lightweight, local-first Markdown editor.", "Instant rendering: type and see formatted prose as you go.", "Your documents stay on your device."] },
   },
   {
     icon: PenLine,
@@ -37,18 +37,18 @@ const STEPS: Step[] = [
   },
   {
     icon: Palette,
-    zh: { title: "个性化", body: ["偏好设置 → 外观：浅色 / 深色 / 跟随系统与自定义主题。", "通用：语言切换（中文 / English）。", "设置可导出 / 导入，便于备份与迁移。"] },
-    en: { title: "Make it yours", body: ["Preferences → Appearance: light / dark / system & custom themes.", "General: language switch (中文 / English).", "Export / import settings for backup."] },
+    zh: { title: "外观与偏好", body: ["偏好设置 → 外观：浅色 / 深色 / 跟随系统与自定义主题。", "通用：语言切换（中文 / English）。", "设置可导出 / 导入，便于备份与迁移。"] },
+    en: { title: "Appearance & preferences", body: ["Preferences → Appearance: light / dark / system & custom themes.", "General: language switch (中文 / English).", "Export / import settings for backup."] },
   },
   {
-    icon: PartyPopper,
-    zh: { title: "准备就绪！", body: ["一切就绪，开始你的写作之旅。", "提示：⌘\\ 可收起全部界面进入沉浸模式。", "祝你写作愉快！"] },
-    en: { title: "You're all set!", body: ["Everything is ready — start writing.", "Tip: ⌘\\ hides all chrome for focus mode.", "Happy writing!"] },
+    icon: Check,
+    zh: { title: "准备就绪", body: ["配置已完成，可以开始写作。", "提示：⌘\\ 可收起全部界面进入专注模式。", "随时可在「偏好设置 → 关于」重新打开此引导。"] },
+    en: { title: "Ready to write", body: ["Your workspace is configured.", "Tip: ⌘\\ hides all chrome for focus mode.", "Reopen this guide anytime from Preferences → About."] },
   },
 ];
 
 const Kbd = ({ k }: { k: string }) => (
-  <kbd className="rounded border border-line bg-panel px-1.5 py-0.5 font-mono text-[10.5px] text-ink-secondary">{k}</kbd>
+  <kbd className="rounded border border-line-strong border-b-2 bg-panel px-1.5 py-0.5 font-mono text-[11px] leading-none text-ink-secondary">{k}</kbd>
 );
 
 const Tile = ({ label, children }: { label: string; children: ReactNode }) => (
@@ -69,11 +69,11 @@ function StepDemo({ step }: { step: number }) {
     return (
       <div className="grid h-[200px] grid-cols-2 gap-2 text-left">
         <div className="flex flex-col rounded-lg border border-line bg-panel p-3">
-          <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">{t("onboard.demo.source")} ⌘/</p>
+          <p className="mb-2 text-[11px] font-medium text-ink-muted">{t("onboard.demo.source")} ⌘/</p>
           <pre className="font-mono text-[11px] leading-relaxed text-ink-secondary">{"# 标题\n\n- 列表项\n**加粗** 与 `代码`"}</pre>
         </div>
         <div className="flex flex-col rounded-lg border border-line bg-elevated p-3">
-          <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">{t("onboard.demo.render")}</p>
+          <p className="mb-2 text-[11px] font-medium text-ink-muted">{t("onboard.demo.render")}</p>
           <p className="text-[14px] font-semibold text-ink">标题</p>
           <p className="mt-1.5 flex items-center gap-1.5 text-[11.5px] text-ink-secondary">
             <span className="h-1 w-1 shrink-0 rounded-full bg-accent" /> 列表项
@@ -108,7 +108,7 @@ function StepDemo({ step }: { step: number }) {
           ))}
         </p>
         <div className="flex items-center gap-1.5 rounded-lg border border-line bg-panel px-2.5 py-2">
-          <span className="shrink-0 text-[10px] uppercase tracking-wider text-ink-muted">{t("onboard.demo.replace")}</span>
+          <span className="shrink-0 text-[11px] font-medium text-ink-muted">{t("onboard.demo.replace")}</span>
           <span className="min-w-0 flex-1 truncate text-[12px] text-ink">MD</span>
           <span className="rounded bg-accent-soft px-1.5 py-0.5 text-[10.5px] text-accent">{t("onboard.demo.replace")}</span>
         </div>
@@ -167,7 +167,7 @@ function StepDemo({ step }: { step: number }) {
   return (
     <div className="flex h-[200px] flex-col gap-2 text-left">
       <div className="rounded-lg border border-line bg-panel p-3">
-        <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">{t("onboard.demo.recap")}</p>
+        <p className="mb-2 text-[11px] font-medium text-ink-muted">{t("onboard.demo.recap")}</p>
         <div className="flex flex-wrap gap-1.5">
           {[lang === "en" ? "English" : "简体中文", t(`theme.${mode}`), themeName].map((v) => (
             <span key={v} className="rounded-md bg-accent-soft px-2 py-1 text-[11px] font-medium text-accent">{v}</span>
@@ -175,7 +175,7 @@ function StepDemo({ step }: { step: number }) {
         </div>
       </div>
       <div className="flex-1 rounded-lg border border-line bg-panel p-3">
-        <p className="mb-2 text-[10px] font-semibold uppercase tracking-wider text-ink-muted">{t("onboard.demo.hotkeys")}</p>
+        <p className="mb-2 text-[11px] font-medium text-ink-muted">{t("onboard.demo.hotkeys")}</p>
         <div className="grid grid-cols-2 gap-x-3 gap-y-2 text-[11.5px] text-ink-secondary">
           {([["⌘N", t("onboard.demo.new")], ["⇧⌘O", t("onboard.demo.quick")], ["⌘S", t("onboard.demo.save")], ["⌘/", t("onboard.demo.view")]] as const).map(([k, label]) => (
             <span key={k} className="flex items-center gap-1.5"><Kbd k={k} /> {label}</span>
@@ -243,37 +243,37 @@ export function Onboarding({ forceOpen = false, onClose }: { forceOpen?: boolean
             {step === 0 ? (
               <div className="space-y-4 text-left">
               <div>
-                <p className="mb-1.5 text-[11px] font-medium uppercase tracking-wide text-ink-muted">{t("onboard.lang")}</p>
+                <p className="mb-1.5 text-[12px] font-medium text-ink-secondary">{t("onboard.lang")}</p>
                 <div className="grid grid-cols-2 gap-2">
                   {([["zh-Hans", "简体中文"], ["en", "English"]] as const).map(([code, label]) => (
                     <button
                       key={code}
                       onClick={() => useUi.getState().setPref("language", code)}
                       aria-pressed={lang === code}
-                      className={`flex h-9 items-center justify-center gap-1.5 rounded-lg border text-[13px] transition-colors ${lang === code ? "border-accent bg-accent-soft font-medium text-accent" : "border-line text-ink-secondary hover:bg-hover hover:text-ink"}`}
+                      className={`flex h-9 items-center justify-center gap-1.5 rounded-lg border text-[13px] transition-[background-color,border-color,color] duration-150 ${lang === code ? "border-accent bg-accent-soft font-medium text-accent" : "border-line text-ink-secondary hover:bg-hover hover:text-ink"}`}
                     >
-                      {lang === code && <Check size={13} />} {label}
+                      {lang === code && <Check size={14} strokeWidth={1.5} />} {label}
                     </button>
                   ))}
                 </div>
               </div>
               <div>
-                <p className="mb-1.5 text-[11px] font-medium uppercase tracking-wide text-ink-muted">{t("onboard.appearance")}</p>
+                <p className="mb-1.5 text-[12px] font-medium text-ink-secondary">{t("onboard.appearance")}</p>
                 <div className="grid grid-cols-3 gap-2">
                   {([["light", t("theme.light"), Sun], ["dark", t("theme.dark"), Moon], ["system", t("theme.system"), Monitor]] as const).map(([m, label, MIcon]) => (
                     <button
                       key={m}
                       onClick={() => setThemeMode(m)}
                       aria-pressed={mode === m}
-                      className={`flex h-9 items-center justify-center gap-1.5 rounded-lg border text-[12px] transition-colors ${mode === m ? "border-accent bg-accent-soft font-medium text-accent" : "border-line text-ink-secondary hover:bg-hover hover:text-ink"}`}
+                      className={`flex h-9 items-center justify-center gap-1.5 rounded-lg border text-[12.5px] transition-[background-color,border-color,color] duration-150 ${mode === m ? "border-accent bg-accent-soft font-medium text-accent" : "border-line text-ink-secondary hover:bg-hover hover:text-ink"}`}
                     >
-                      <MIcon size={13} /> {label}
+                      <MIcon size={14} strokeWidth={1.5} /> {label}
                     </button>
                   ))}
                 </div>
               </div>
               <div>
-                <p className="mb-1.5 text-[11px] font-medium uppercase tracking-wide text-ink-muted">{t("onboard.theme")}</p>
+                <p className="mb-1.5 text-[12px] font-medium text-ink-secondary">{t("onboard.theme")}</p>
                 <div className="grid max-h-[132px] grid-cols-3 gap-2 overflow-y-auto pr-1">
                   {themes.map((th) => {
                     const tok = resolveTokens(th, dark);
@@ -317,7 +317,7 @@ export function Onboarding({ forceOpen = false, onClose }: { forceOpen?: boolean
           </div>
           <div className="mt-6 flex items-center gap-1.5">
             {STEPS.map((_, i) => (
-              <button key={i} aria-label={`step ${i + 1}`} onClick={() => setStep(i)} className={`h-1.5 rounded-full transition-all ${i === step ? "w-5 bg-accent" : "w-1.5 bg-line hover:bg-ink-muted"}`} />
+              <button key={i} aria-label={`step ${i + 1}`} onClick={() => setStep(i)} className={`h-1.5 rounded-full transition-[background-color,opacity] duration-150 ${i === step ? "w-5 bg-accent" : "w-1.5 bg-line hover:bg-ink-muted"}`} />
             ))}
           </div>
         </div>

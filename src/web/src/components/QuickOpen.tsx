@@ -127,9 +127,9 @@ export function QuickOpen() {
   };
 
   return (
-    <Modal open={open} onClose={() => setOpen(false)} width={520} labelledBy="quick-open-title">
-      <div className="flex items-center gap-2.5 border-b border-line px-4">
-        <Search size={15} className="shrink-0 text-ink-muted" />
+    <Modal open={open} onClose={() => setOpen(false)} width={520} labelledBy="quick-open-title" align="top">
+      <div className="flex h-12 items-center gap-2.5 border-b border-line px-4">
+        <Search size={16} strokeWidth={1.5} className="shrink-0 text-ink-muted" />
         <input
           ref={inputRef}
           id="quick-open-title"
@@ -147,17 +147,17 @@ export function QuickOpen() {
               choose(cursor);
             }
           }}
-          placeholder={t("按文件名搜索…（支持最近文件优先）")}
+          placeholder={t("搜索文件")}
           aria-label={t("快速打开文件")}
-          className="h-[46px] min-w-0 flex-1 bg-transparent text-[14px] text-ink outline-none placeholder:text-ink-muted"
+          className="h-full min-w-0 flex-1 bg-transparent text-[14px] text-ink outline-none placeholder:text-ink-muted"
         />
-        <kbd className="rounded border border-line px-1.5 py-0.5 text-[10px] text-ink-muted">
-          ESC
+        <kbd className="rounded border border-line-strong border-b-2 bg-panel px-1.5 py-0.5 font-mono text-[11px] leading-none text-ink-secondary">
+          Esc
         </kbd>
       </div>
-      <div ref={listRef} className="max-h-[340px] overflow-y-auto p-1.5">
+      <div ref={listRef} className="max-h-[344px] space-y-0.5 overflow-y-auto p-2">
         {scored.length === 0 ? (
-          <p className="px-3 py-6 text-center text-[12.5px] text-ink-muted">
+          <p className="px-3 py-6 text-center text-[13px] text-ink-muted">
             {files.length === 0 ? t("文件库为空") : t("没有匹配的文件")}
           </p>
         ) : (
@@ -167,31 +167,31 @@ export function QuickOpen() {
               data-index={i}
               onClick={() => choose(i)}
               onMouseEnter={() => setCursor(i)}
-              className={`flex w-full items-center gap-2.5 rounded-md px-2.5 py-2 text-left transition-colors ${
-                i === cursor ? "bg-accent-soft" : ""
+              className={`flex h-10 w-full items-center gap-2.5 rounded-lg px-3 text-left transition-[background-color] duration-150 ${
+                i === cursor ? "bg-active" : ""
               }`}
             >
               {isRecent ? (
-                <Clock size={14} className="shrink-0 text-accent opacity-90" />
+                <Clock size={16} strokeWidth={1.5} className="shrink-0 text-ink-muted" />
               ) : (
-                <FileText size={14} className="shrink-0 text-accent opacity-80" />
+                <FileText size={16} strokeWidth={1.5} className="shrink-0 text-ink-muted" />
               )}
               <span className="min-w-0 flex-1">
                 <span className="flex items-center gap-2">
-                  <span className="truncate text-[13px] text-ink">{file.name}</span>
+                  <span className="truncate text-[13.5px] text-ink">{file.name}</span>
                   {isRecent && (
-                    <span className="rounded bg-accent/10 px-1 py-0.2 text-[9.5px] font-medium text-accent">
+                    <span className="font-mono text-[11px] text-ink-muted">
                       {t("最近")}
                     </span>
                   )}
                 </span>
-                <span className="block truncate text-[10.5px] text-ink-muted">
+                <span className="block truncate font-mono text-[11px] text-ink-muted">
                   {rootPath && file.path.startsWith(rootPath)
                     ? pathUtil.parent(file.path).slice(rootPath.length + 1) || "/"
                     : pathUtil.parent(file.path)}
                 </span>
               </span>
-              {i === cursor && <CornerDownLeft size={13} className="shrink-0 text-ink-muted" />}
+              {i === cursor && <CornerDownLeft size={14} strokeWidth={1.5} className="shrink-0 text-ink-muted" />}
             </button>
           ))
         )}

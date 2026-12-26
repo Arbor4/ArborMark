@@ -1,6 +1,5 @@
 import { useRef, useState, useSyncExternalStore } from "react";
 import {
-  Palette,
   Download,
   Upload,
   FolderOpen,
@@ -10,7 +9,6 @@ import {
   Moon,
   Monitor,
   FileJson2,
-  Sparkles,
 } from "lucide-react";
 import {
   getAllThemes,
@@ -91,26 +89,26 @@ export function ThemeGallery() {
   };
 
   return (
-    <div className="space-y-4">
+    <div className="space-y-6">
       {/* 明暗模式 */}
       <div>
-        <p className="mb-2 text-[12px] font-medium text-ink-secondary">{t("外观模式")}</p>
-        <div className="flex gap-1.5">
+        <p className="mb-2 text-[13px] font-medium text-ink-secondary">{t("外观模式")}</p>
+        <div className="flex gap-2">
           {(
             [
-              ["light", t("浅色"), <Sun size={13} key="l" />],
-              ["dark", t("深色"), <Moon size={13} key="d" />],
-              ["system", t("跟随系统"), <Monitor size={13} key="s" />],
+              ["light", t("浅色"), <Sun size={16} strokeWidth={1.5} key="l" />],
+              ["dark", t("深色"), <Moon size={16} strokeWidth={1.5} key="d" />],
+              ["system", t("跟随系统"), <Monitor size={16} strokeWidth={1.5} key="s" />],
             ] as [ThemeMode, string, React.ReactNode][]
           ).map(([m, label, icon]) => (
             <button
               key={m}
               onClick={() => setThemeMode(m)}
               aria-pressed={mode === m}
-              className={`flex items-center gap-1.5 rounded-md border px-3 py-1.5 text-[12px] transition-colors ${
+              className={`flex h-9 items-center gap-2 rounded-lg border px-3.5 text-[13px] transition-[background-color,border-color,color] duration-150 ${
                 mode === m
-                  ? "border-accent bg-accent-soft text-accent"
-                  : "border-line text-ink-secondary hover:bg-hover"
+                  ? "border-accent bg-accent-soft font-medium text-accent"
+                  : "border-line text-ink-secondary hover:bg-hover hover:text-ink"
               }`}
             >
               {icon} {label}
@@ -121,18 +119,18 @@ export function ThemeGallery() {
 
       {/* 主题卡片 */}
       <div>
-        <div className="mb-2 flex items-center justify-between">
-          <p className="text-[12px] font-medium text-ink-secondary">
-            {t("主题")} <span className="text-ink-muted">（{themes.length}）</span>
+        <div className="mb-2.5 flex items-center justify-between">
+          <p className="text-[13px] font-medium text-ink-secondary">
+            {t("主题")} <span className="ml-1 font-mono text-[12px] tabular-nums text-ink-muted">{themes.length}</span>
           </p>
-          <div className="flex gap-1">
+          <div className="flex gap-1.5">
             <Tooltip label={t("导入主题 JSON / CSS")}>
               <button
                 aria-label={t("导入主题")}
                 onClick={() => fileRef.current?.click()}
-                className="flex h-7 items-center gap-1 rounded-md border border-line px-2 text-[11.5px] text-ink-secondary transition-colors hover:bg-hover"
+                className="flex h-8 items-center gap-1.5 rounded-lg border border-line px-2.5 text-[12px] text-ink-secondary transition-[background-color,color] duration-150 hover:bg-hover hover:text-ink"
               >
-                <Upload size={12} /> {t("导入")}
+                <Upload size={14} strokeWidth={1.5} /> {t("导入")}
               </button>
             </Tooltip>
             <Tooltip label={t("导出主题模板（JSON）")}>
@@ -142,18 +140,18 @@ export function ThemeGallery() {
                   download("my-theme.json", themeScaffold());
                   toast(t("模板已导出，修改后导入即可"), "success");
                 }}
-                className="flex h-7 items-center gap-1 rounded-md border border-line px-2 text-[11.5px] text-ink-secondary transition-colors hover:bg-hover"
+                className="flex h-8 items-center gap-1.5 rounded-lg border border-line px-2.5 text-[12px] text-ink-secondary transition-[background-color,color] duration-150 hover:bg-hover hover:text-ink"
               >
-                <FileJson2 size={12} /> {t("模板")}
+                <FileJson2 size={14} strokeWidth={1.5} /> {t("模板")}
               </button>
             </Tooltip>
             <Tooltip label={t("打开主题文件夹")}>
               <button
                 aria-label={t("打开主题文件夹")}
                 onClick={openThemeFolder}
-                className="flex h-7 items-center gap-1 rounded-md border border-line px-2 text-[11.5px] text-ink-secondary transition-colors hover:bg-hover"
+                className="flex h-8 items-center justify-center rounded-lg border border-line px-2.5 text-[12px] text-ink-secondary transition-[background-color,color] duration-150 hover:bg-hover hover:text-ink"
               >
-                <FolderOpen size={12} />
+                <FolderOpen size={14} strokeWidth={1.5} />
               </button>
             </Tooltip>
           </div>
@@ -167,7 +165,7 @@ export function ThemeGallery() {
           onChange={(e) => importFiles(e.target.files)}
           aria-label="选择主题文件"
         />
-        <div className="grid grid-cols-2 gap-2.5">
+        <div className="grid grid-cols-2 gap-3">
           {themes.map((theme) => (
             <ThemeCard
               key={theme.id}
@@ -198,8 +196,7 @@ export function ThemeGallery() {
         </div>
       </div>
 
-      <p className="flex items-start gap-1.5 rounded-md bg-accent-soft px-3 py-2 text-[11px] leading-relaxed text-ink-secondary">
-        <Sparkles size={13} className="mt-0.5 shrink-0 text-accent" />
+      <p className="rounded-lg border border-line bg-panel px-3.5 py-3 text-[12.5px] leading-relaxed text-ink-secondary">
         {t("主题完全开放：每个主题只是一组设计 token（--am-*）。导出模板、修改配色、导入即可生效；也可以把 JSON / CSS 文件放入主题文件夹，重启后自动识别。")}
       </p>
     </div>
@@ -229,7 +226,7 @@ function ThemeCard({
 
   return (
     <div
-      className={`group relative overflow-hidden rounded-lg border transition-all ${
+      className={`group relative overflow-hidden rounded-xl border transition-[border-color] duration-150 ${
         active ? "border-accent ring-1 ring-accent" : "border-line hover:border-line-strong"
       }`}
     >

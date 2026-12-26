@@ -5,7 +5,7 @@ import { Switch } from "../common";
 export function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="mb-6">
-      <h3 className="mb-2.5 text-[11px] font-semibold uppercase tracking-[0.08em] text-ink-muted">
+      <h3 className="mb-3 text-[13px] font-semibold text-ink">
         {title}
       </h3>
       {children}
@@ -23,10 +23,10 @@ export function Row({
   control: ReactNode;
 }) {
   return (
-    <div className="flex items-center justify-between gap-4 border-b border-line py-2.5 last:border-0">
+    <div className="flex items-center justify-between gap-4 border-b border-line py-3 last:border-0">
       <div className="min-w-0">
-        <p className="text-[12.5px] text-ink">{label}</p>
-        {hint && <p className="mt-0.5 text-[11px] text-ink-muted">{hint}</p>}
+        <p className="text-[13px] text-ink">{label}</p>
+        {hint && <p className="mt-0.5 text-[12px] text-ink-muted">{hint}</p>}
       </div>
       {control}
     </div>

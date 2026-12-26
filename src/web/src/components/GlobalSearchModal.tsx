@@ -158,53 +158,53 @@ export function GlobalSearchModal() {
     <Modal open={open} onClose={() => setOpen(false)} width={720} labelledBy="global-search-title" align="top">
       <div className="flex max-h-[76vh] flex-col">
         {/* 搜索输入 */}
-        <div className="shrink-0 border-b border-line p-3.5">
-          <div className="flex items-center gap-2 rounded-lg border border-line bg-field px-3 transition-colors focus-within:border-transparent focus-within:bg-hover">
-            <Search size={16} className="shrink-0 text-ink-muted" />
+        <div className="shrink-0 border-b border-line p-4">
+          <div className="flex items-center gap-2 rounded-lg border border-line bg-field px-3 transition-[border-color,background-color] duration-150 focus-within:border-accent">
+            <Search size={16} strokeWidth={1.5} className="shrink-0 text-ink-muted" />
             <input
               ref={inputRef}
               id="global-search-title"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               onKeyDown={onInputKey}
-              placeholder={t("在所有文件中搜索…（↑↓ 选择，↵ 跳转到行）")}
+              placeholder={t("在所有文件中搜索")}
               aria-label={t("全局搜索")}
-              className="h-[42px] min-w-0 flex-1 bg-transparent text-[14px] text-ink placeholder:text-ink-muted"
+              className="h-10 min-w-0 flex-1 bg-transparent text-[14px] text-ink placeholder:text-ink-muted"
             />
-            {optionBtn("caseSensitive", t("区分大小写"), <CaseSensitive size={15} />, caseSensitive)}
-            {optionBtn("wholeWord", t("全词匹配"), <WholeWord size={15} />, wholeWord)}
-            {optionBtn("useRegexp", t("正则表达式"), <Regex size={15} />, useRegexp)}
+            {optionBtn("caseSensitive", t("区分大小写"), <CaseSensitive size={16} strokeWidth={1.5} />, caseSensitive)}
+            {optionBtn("wholeWord", t("全词匹配"), <WholeWord size={16} strokeWidth={1.5} />, wholeWord)}
+            {optionBtn("useRegexp", t("正则表达式"), <Regex size={16} strokeWidth={1.5} />, useRegexp)}
             <Tooltip label={t(showReplace ? "隐藏替换" : "显示替换")}>
               <button
                 aria-label={t("切换替换")}
                 aria-pressed={showReplace}
                 onClick={() => setShowReplace(!showReplace)}
-                className={`flex h-7 w-7 items-center justify-center rounded-md transition-colors ${
+                className={`flex h-7 w-7 items-center justify-center rounded-md transition-[background-color,color] duration-150 ${
                   showReplace ? "bg-accent-soft text-accent" : "text-ink-muted hover:bg-hover hover:text-ink"
                 }`}
               >
-                <Replace size={15} />
+                <Replace size={16} strokeWidth={1.5} />
               </button>
             </Tooltip>
             <Tooltip label={t("关闭")}>
               <button
                 aria-label={t("关闭")}
                 onClick={() => setOpen(false)}
-                className="flex h-7 w-7 items-center justify-center rounded-md text-ink-muted transition-colors hover:bg-hover hover:text-ink"
+                className="flex h-7 w-7 items-center justify-center rounded-md text-ink-muted transition-[background-color,color] duration-150 hover:bg-hover hover:text-ink"
               >
-                <X size={15} />
+                <X size={16} strokeWidth={1.5} />
               </button>
             </Tooltip>
           </div>
           {showReplace && (
-            <div className="am-fade-in mt-2 flex items-center gap-2 rounded-lg border border-line bg-field px-3 transition-colors focus-within:border-transparent focus-within:bg-hover">
-              <Replace size={15} className="shrink-0 text-ink-muted" />
+            <div className="am-fade-in mt-2 flex items-center gap-2 rounded-lg border border-line bg-field px-3 transition-[border-color] duration-150 focus-within:border-accent">
+              <Replace size={16} strokeWidth={1.5} className="shrink-0 text-ink-muted" />
               <input
                 value={replaceText}
                 onChange={(e) => setReplaceText(e.target.value)}
-                placeholder={t("替换为…")}
+                placeholder={t("替换为")}
                 aria-label={t("替换内容")}
-                className="h-[36px] min-w-0 flex-1 bg-transparent text-[13px] text-ink placeholder:text-ink-muted"
+                className="h-9 min-w-0 flex-1 bg-transparent text-[13px] text-ink placeholder:text-ink-muted"
               />
               <button
                 disabled={!totalMatches}
@@ -212,13 +212,13 @@ export function GlobalSearchModal() {
                   await replaceAll();
                   toast(t("全部替换完成"), "success");
                 }}
-                className="flex h-7 items-center gap-1 rounded-md border border-line px-2.5 text-[11.5px] text-ink-secondary transition-colors hover:bg-hover disabled:opacity-30"
+                className="flex h-7 items-center gap-1 rounded-md border border-line px-2.5 text-[12px] text-ink-secondary transition-[background-color,color] duration-150 hover:bg-hover hover:text-ink disabled:opacity-30"
               >
-                <ReplaceAll size={13} /> {t("全部替换")}
+                <ReplaceAll size={14} strokeWidth={1.5} /> {t("全部替换")}
               </button>
             </div>
           )}
-          {error && <p className="mt-2 px-1 text-[11.5px] text-danger">{error}</p>}
+          {error && <p className="mt-2 px-1 text-[12px] text-danger">{error}</p>}
         </div>
 
         {/* 结果 */}
@@ -255,15 +255,16 @@ export function GlobalSearchModal() {
                     aria-expanded={!isCollapsed}
                   >
                     <ChevronRight
-                      size={13}
-                      className={`shrink-0 text-ink-muted transition-transform ${isCollapsed ? "" : "rotate-90"}`}
+                      size={14}
+                      strokeWidth={1.5}
+                      className={`shrink-0 text-ink-muted transition-transform duration-150 ${isCollapsed ? "" : "rotate-90"}`}
                     />
-                    <FileText size={14} className="shrink-0 text-accent opacity-80" />
-                    <span className="min-w-0 flex-1 truncate text-[12.5px] font-medium text-ink">
+                    <FileText size={16} strokeWidth={1.5} className="shrink-0 text-ink-muted" />
+                    <span className="min-w-0 flex-1 truncate text-[13px] font-medium text-ink">
                       {file.name}
                     </span>
-                    <span className="shrink-0 truncate text-[10.5px] text-ink-muted">{file.dir}</span>
-                    <span className="shrink-0 rounded-full bg-accent-soft px-1.5 text-[10px] tabular-nums text-accent">
+                    <span className="shrink-0 truncate font-mono text-[11px] text-ink-muted">{file.dir}</span>
+                    <span className="shrink-0 font-mono text-[12px] tabular-nums text-ink-muted">
                       {file.matches.length}
                     </span>
                   </button>
@@ -336,15 +337,15 @@ export function GlobalSearchModal() {
 
         {/* 底栏 */}
         {query.trim() && results.length > 0 && (
-          <div className="flex shrink-0 items-center gap-3 border-t border-line px-3.5 py-2 text-[11px] text-ink-muted">
-            <span>
+          <div className="flex shrink-0 items-center gap-3 border-t border-line px-4 py-2 text-[12px] text-ink-muted">
+            <span className="tabular-nums">
               {t("gs.summary", { n: totalMatches, m: results.length })}
             </span>
             <span className="flex-1" />
-            <span className="flex items-center gap-1">
-              <kbd className="rounded border border-line px-1">↑↓</kbd> {t("选择")}
-              <kbd className="rounded border border-line px-1">↵</kbd> {t("跳转")}
-              <kbd className="rounded border border-line px-1">esc</kbd> {t("关闭")}
+            <span className="flex items-center gap-1.5">
+              <kbd className="rounded border border-line-strong border-b-2 bg-panel px-1.5 py-0.5 font-mono text-[11px] leading-none text-ink-secondary">↑↓</kbd> {t("选择")}
+              <kbd className="rounded border border-line-strong border-b-2 bg-panel px-1.5 py-0.5 font-mono text-[11px] leading-none text-ink-secondary">↵</kbd> {t("跳转")}
+              <kbd className="rounded border border-line-strong border-b-2 bg-panel px-1.5 py-0.5 font-mono text-[11px] leading-none text-ink-secondary">Esc</kbd> {t("关闭")}
             </span>
           </div>
         )}
