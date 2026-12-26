@@ -78,7 +78,8 @@
       {
         "id": "File→Open Folder",
         "label": "打开文件夹…",
-        "accelerator": "CmdOrCtrl+Shift+O",
+        "winAccelerator": "Ctrl+Shift+O",
+        "macAccelerator": "",
         "clickCode": "window.ClientCommand && window.ClientCommand.openFolder && window.ClientCommand.openFolder()"
       },
       {
@@ -87,7 +88,8 @@
       {
         "id": "File→Open Quickly",
         "label": "快速打开…",
-        "accelerator": "CmdOrCtrl+P",
+        "winAccelerator": "Ctrl+P",
+        "macAccelerator": "Shift+Command+O",
         "clickCode": "window.ClientCommand && window.ClientCommand.quickOpen && window.ClientCommand.quickOpen()"
       },
       {
@@ -408,7 +410,10 @@
             "type": "separator"
           },
           {
+            "id": "File→Export→Export with Previous",
             "label": "使用上次的导出设置导出",
+            "winAccelerator": "Ctrl+Shift+E",
+            "macAccelerator": "",
             "clickCode": "window.ClientCommand && window.ClientCommand.exportLast && window.ClientCommand.exportLast(false)"
           },
           {
@@ -420,7 +425,8 @@
       {
         "id": "File→Print",
         "label": "打印…",
-        "accelerator": "CmdOrCtrl+Alt+P",
+        "winAccelerator": "Shift+Alt+P",
+        "macAccelerator": "Command+P",
         "clickCode": "window.ClientCommand && window.ClientCommand.print && window.ClientCommand.print()"
       },
       {
@@ -455,7 +461,8 @@
       {
         "id": "Edit→Redo",
         "label": "重做",
-        "accelerator": "Shift+Command+Z",
+        "winAccelerator": "Ctrl+Y",
+        "macAccelerator": "Shift+Command+Z",
         "clickCode": "window.ClientCommand && window.ClientCommand.redo && window.ClientCommand.redo()"
       },
       {
@@ -476,6 +483,7 @@
       {
         "id": "Edit→Copy as Markdown",
         "label": "复制为 Markdown",
+        "accelerator": "CmdOrCtrl+Shift+C",
         "clickCode": "window.ClientCommand && window.ClientCommand.copyAsMarkdown && window.ClientCommand.copyAsMarkdown()"
       },
       {
@@ -532,6 +540,8 @@
       {
         "id": "Edit→Select Paragraph / Block",
         "label": "选中段落或块",
+        "winAccelerator": "Ctrl+Alt+P",
+        "macAccelerator": "",
         "clickCode": "window.File?.editor?.selection?.selectParagraphOrBlock?.()"
       },
       {
@@ -540,6 +550,9 @@
       {
         "id": "Edit→Emoji and Symbols",
         "label": "表情与符号",
+        "winAccelerator": "Super+.",
+        "linuxAccelerator": "",
+        "macAccelerator": "Control+Command+Space",
         "clickCode": "window.JSBridge && window.JSBridge.invoke('app.showEmojiPanel')"
       },
       {
@@ -661,21 +674,28 @@
           {
             "id": "Edit→Delete Word",
             "label": "删除当前词",
+            "accelerator": "CmdOrCtrl+Shift+D",
             "clickCode": "window.ClientCommand && window.ClientCommand.deleteWord && window.ClientCommand.deleteWord()"
           },
           {
             "id": "Edit→Delete Styled Scope",
             "label": "删除当前格式文本",
+            "winAccelerator": "Ctrl+Shift+Alt+E",
+            "macAccelerator": "",
             "clickCode": "window.ClientCommand && window.ClientCommand.deleteScope && window.ClientCommand.deleteScope()"
           },
           {
             "id": "Edit→Delete Line / Sentence",
             "label": "删除当前行或句",
+            "winAccelerator": "Ctrl+Shift+Alt+L",
+            "macAccelerator": "Shift+Alt+Command+L",
             "clickCode": "window.ClientCommand && window.ClientCommand.deleteLine && window.ClientCommand.deleteLine()"
           },
           {
             "id": "Edit→Delete Paragraph / Block",
             "label": "删除段落或块",
+            "winAccelerator": "Ctrl+Shift+Alt+P",
+            "macAccelerator": "",
             "clickCode": "window.ClientCommand && window.ClientCommand.deleteBlock && window.ClientCommand.deleteBlock()"
           }
         ]
@@ -687,18 +707,21 @@
           {
             "id": "Edit→Jump to Top",
             "label": "跳转到文首",
-            "accelerator": "CmdOrCtrl+Home",
+            "winAccelerator": "Ctrl+Home",
+            "macAccelerator": "Command+Up",
             "clickCode": "window.File?.editor?.selection?.jumpTop?.()"
           },
           {
             "id": "Edit→Jump to Selection",
             "label": "跳转到所选内容",
+            "accelerator": "CmdOrCtrl+J",
             "clickCode": "window.File?.editor?.selection?.jumpToSelection?.()"
           },
           {
             "id": "Edit→Jump to Bottom",
             "label": "跳转到文末",
-            "accelerator": "CmdOrCtrl+End",
+            "winAccelerator": "Ctrl+End",
+            "macAccelerator": "Command+Down",
             "clickCode": "window.File?.editor?.selection?.jumpBottom?.()"
           },
           {
@@ -707,11 +730,15 @@
           {
             "id": "Edit→Jump to Line Start",
             "label": "跳转到行首",
+            "winAccelerator": "Home",
+            "macAccelerator": "",
             "clickCode": "window.File?.editor?.selection?.jumpToLineStart?.()"
           },
           {
             "id": "Edit→Jump to Line End",
             "label": "跳转到行尾",
+            "winAccelerator": "End",
+            "macAccelerator": "",
             "clickCode": "window.File?.editor?.selection?.jumpToLineEnd?.()"
           }
         ]
@@ -733,13 +760,15 @@
       {
         "id": "Edit→Find Next",
         "label": "查找下一个",
-        "accelerator": "CmdOrCtrl+G",
+        "winAccelerator": "F3",
+        "macAccelerator": "Command+G",
         "clickCode": "window.File && window.File.editor && window.File.editor.searchPanel && window.File.editor.searchPanel.highlightNext()"
       },
       {
         "id": "Edit→Find Previous",
         "label": "查找上一个",
-        "accelerator": "CmdOrCtrl+Shift+G",
+        "winAccelerator": "Shift+F3",
+        "macAccelerator": "Shift+Command+G",
         "clickCode": "window.File && window.File.editor && window.File.editor.searchPanel && window.File.editor.searchPanel.highlightPrev()"
       },
       {
@@ -885,7 +914,8 @@
           {
             "id": "Paragraph→Table→Insert Table",
             "label": "插入表格",
-            "accelerator": "Command+Alt+T",
+            "winAccelerator": "Ctrl+T",
+            "macAccelerator": "Command+Alt+T",
             "clickCode": "window.File?.editor?.tableEdit?.insertTable?.()"
           },
           {
@@ -1003,7 +1033,8 @@
       {
         "id": "Paragraph→Code Fences",
         "label": "代码块",
-        "accelerator": "Command+Alt+C",
+        "winAccelerator": "Ctrl+Shift+K",
+        "macAccelerator": "Command+Alt+C",
         "clickCode": "window.File?.editor?.stylize?.toggleFences()",
         "type": "checkbox",
         "checked": false
@@ -1011,7 +1042,8 @@
       {
         "id": "Paragraph→Math Block",
         "label": "公式块",
-        "accelerator": "Command+Alt+B",
+        "winAccelerator": "Ctrl+Shift+M",
+        "macAccelerator": "Command+Alt+B",
         "clickCode": "window.File?.editor?.stylize?.toggleMathBlock()",
         "type": "checkbox",
         "checked": false
@@ -1030,7 +1062,8 @@
       {
         "id": "Paragraph→Quote",
         "label": "引用",
-        "accelerator": "Command+Alt+Q",
+        "winAccelerator": "Ctrl+Shift+Q",
+        "macAccelerator": "Command+Alt+Q",
         "clickCode": "window.File?.editor?.stylize?.toggleIndent('blockquote')",
         "type": "checkbox",
         "checked": false
@@ -1038,7 +1071,8 @@
       {
         "id": "Paragraph→Ordered List",
         "label": "有序列表",
-        "accelerator": "Command+Alt+O",
+        "winAccelerator": "Ctrl+Shift+[",
+        "macAccelerator": "Command+Alt+O",
         "clickCode": "window.File?.editor?.stylize?.toggleIndent('ol')",
         "type": "checkbox",
         "checked": false
@@ -1046,7 +1080,8 @@
       {
         "id": "Paragraph→Unordered List",
         "label": "无序列表",
-        "accelerator": "Command+Alt+U",
+        "winAccelerator": "Ctrl+Shift+]",
+        "macAccelerator": "Command+Alt+U",
         "clickCode": "window.File?.editor?.stylize?.toggleIndent('ul')",
         "type": "checkbox",
         "checked": false
@@ -1054,7 +1089,8 @@
       {
         "id": "Paragraph→Task List",
         "label": "任务列表",
-        "accelerator": "CmdOrCtrl+Shift+X",
+        "winAccelerator": "Ctrl+Shift+X",
+        "macAccelerator": "Command+Alt+X",
         "clickCode": "window.File?.editor?.stylize?.toggleIndent('tasklist')",
         "type": "checkbox",
         "checked": false
@@ -1197,7 +1233,7 @@
       {
         "id": "Format→Code",
         "label": "代码",
-        "accelerator": "CmdOrCtrl+`",
+        "accelerator": "CmdOrCtrl+Shift+`",
         "clickCode": "window.File?.editor?.stylize?.toggleStyle('code')",
         "type": "checkbox",
         "checked": false
@@ -1205,7 +1241,8 @@
       {
         "id": "Format→Strike",
         "label": "删除线",
-        "accelerator": "Alt+Shift+5",
+        "winAccelerator": "Alt+Shift+5",
+        "macAccelerator": "Control+Shift+`",
         "clickCode": "window.File?.editor?.stylize?.toggleStyle('del')",
         "type": "checkbox",
         "checked": false
@@ -1251,7 +1288,8 @@
           {
             "id": "Format→Image→Insert Image",
             "label": "插入图片",
-            "accelerator": "CmdOrCtrl+Shift+I",
+            "winAccelerator": "Ctrl+Shift+I",
+            "macAccelerator": "Control+Command+I",
             "clickCode": "window.File?.editor?.stylize?.toggleStyle('image')"
           },
           {
@@ -1468,7 +1506,8 @@
         "id": "View→Outline",
         "label": "大纲",
         "type": "checkbox",
-        "accelerator": "CmdOrCtrl+Shift+1",
+        "winAccelerator": "Ctrl+Shift+1",
+        "macAccelerator": "Control+Command+1",
         "checked": false,
         "clickCode": "window.ClientCommand && window.ClientCommand.toggleOutline && window.ClientCommand.toggleOutline()"
       },
@@ -1476,7 +1515,8 @@
         "id": "View→Articles",
         "label": "文档列表",
         "type": "checkbox",
-        "accelerator": "CmdOrCtrl+Shift+2",
+        "winAccelerator": "Ctrl+Shift+2",
+        "macAccelerator": "Control+Command+2",
         "checked": false,
         "clickCode": "window.ClientCommand && window.ClientCommand.toggleFileList && window.ClientCommand.toggleFileList()"
       },
@@ -1484,7 +1524,8 @@
         "id": "View→File Tree",
         "label": "文件树",
         "type": "checkbox",
-        "accelerator": "CmdOrCtrl+Shift+3",
+        "winAccelerator": "Ctrl+Shift+3",
+        "macAccelerator": "Control+Command+3",
         "checked": false,
         "clickCode": "window.ClientCommand && window.ClientCommand.toggleFileTree && window.ClientCommand.toggleFileTree()"
       },
@@ -1528,18 +1569,21 @@
         "type": "separator"
       },
       {
+        "id": "View→Actual Size",
         "label": "实际大小",
-        "accelerator": "CmdOrCtrl+0",
+        "accelerator": "CmdOrCtrl+Shift+0",
         "clickCode": "window.ClientCommand && window.ClientCommand.resetZoom && window.ClientCommand.resetZoom()"
       },
       {
+        "id": "View→Zoom In",
         "label": "放大",
-        "accelerator": "CmdOrCtrl+=",
+        "accelerator": "CmdOrCtrl+Shift+=",
         "clickCode": "window.ClientCommand && window.ClientCommand.zoomIn && window.ClientCommand.zoomIn()"
       },
       {
+        "id": "View→Zoom Out",
         "label": "缩小",
-        "accelerator": "CmdOrCtrl+-",
+        "accelerator": "CmdOrCtrl+Shift+-",
         "clickCode": "window.ClientCommand && window.ClientCommand.zoomOut && window.ClientCommand.zoomOut()"
       },
       {
@@ -1559,14 +1603,17 @@
         "clickCode": "window.ClientCommand && (window.ClientCommand.pinWindow ? (document.body.classList.contains('always-on-top') ? window.ClientCommand.unpinWindow() : window.ClientCommand.pinWindow()) : null)"
       },
       {
+        "id": "View→Toggle Fullscreen",
         "label": "切换全屏",
-        "accelerator": "Control+Command+F",
+        "winAccelerator": "F11",
+        "macAccelerator": "Control+Command+F",
         "role": "togglefullscreen"
       },
       {
         "id": "View→Toggle DevTools",
         "label": "开发者工具",
-        "accelerator": "Command+Alt+I",
+        "winAccelerator": "Shift+F12",
+        "macAccelerator": "",
         "clickCode": "window.ClientCommand && window.ClientCommand.toggleDevTools && window.ClientCommand.toggleDevTools()"
       }
     ]
@@ -1623,7 +1670,8 @@
     "submenu": [
       {
         "label": "最小化",
-        "accelerator": "CmdOrCtrl+M",
+        "macAccelerator": "Command+M",
+        "winAccelerator": "",
         "role": "minimize"
       },
       {

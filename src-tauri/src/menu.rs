@@ -61,6 +61,12 @@ struct SpecItem {
     kind: Option<String>,
     #[serde(default)]
     accelerator: Option<String>,
+    #[serde(default, rename = "macAccelerator")]
+    mac_accelerator: Option<String>,
+    #[serde(default, rename = "winAccelerator")]
+    win_accelerator: Option<String>,
+    #[serde(default, rename = "linuxAccelerator")]
+    linux_accelerator: Option<String>,
     #[serde(default)]
     checked: Option<bool>,
     #[serde(default)]
@@ -460,24 +466,56 @@ fn push_recent<'m, R: Runtime>(
     Ok(submenu)
 }
 
-/// `menu-spec.json` 沿用 Electron 的 `CmdOrCtrl` / `Command` 写法。
+/// `menu-spec.json` 沿用 Electron 的 `CmdOrCtrl` / `Command` 写法，并支持分平台字段
+/// (`macAccelerator` / `winAccelerator` / `linuxAccelerator`) 以严格对齐 Typora 原版。
 ///
-/// muda 在 Windows 上会把 macOS 语义的修饰键（`CmdOrCtrl` / `Command` / `Cmd`）
-/// 解析成 META(Super) 并直接拒绝
-/// （`Couldn't recognize "Windows accelerator modifier: Modifiers(META)"`），
-/// 连带整棵顶层菜单构建失败被跳过。这里按平台归一化：Windows 一律用 Ctrl，
-/// 其余平台保留原写法（macOS 上 muda 解析为 Cmd）。
-fn normalize_accelerator(accelerator: &str) -> String {
-    if cfg!(target_os = "windows") {
+/// muda 在 Windows / Linux 上不支持 macOS 语义修饰键（`CmdOrCtrl` / `Command` / `Cmd`），
+/// 这里按目标 OS 归一化：Windows / Linux 一律用 Ctrl，macOS 保留原写法。
+fn normalize_accelerator_for_os(accelerator: &str, os: &str) -> String {
+    if os == "macos" {
+        accelerator.to_string()
+    } else {
         // 顺序要紧：长前缀先替换，否则 "CommandOrControl" 会被 "Command" 截断。
         accelerator
             .replace("CommandOrControl", "Ctrl")
             .replace("CmdOrCtrl", "Ctrl")
             .replace("Command", "Ctrl")
             .replace("Cmd", "Ctrl")
-    } else {
-        accelerator.to_string()
     }
+}
+
+/// 按目标 OS 解析菜单项最终加速键：
+/// - `macos`：优先 `macAccelerator`，为空串表示该平台显式无快捷键，否则回退 `accelerator`；
+/// - `windows`：优先 `winAccelerator`，为空串表示无快捷键，否则回退 `accelerator`；
+/// - 其他（`linux`）：优先 `linuxAccelerator`，其次 `winAccelerator`（Typora Linux 与 Windows 共用菜单键位），再回退 `accelerator`。
+fn resolve_accelerator_for_os(item: &SpecItem, os: &str) -> Option<String> {
+    let raw = match os {
+        "macos" => match item.mac_accelerator.as_deref() {
+            Some("") => return None,
+            Some(s) => Some(s),
+            None => item.accelerator.as_deref(),
+        },
+        "windows" => match item.win_accelerator.as_deref() {
+            Some("") => return None,
+            Some(s) => Some(s),
+            None => item.accelerator.as_deref(),
+        },
+        _ => match item.linux_accelerator.as_deref() {
+            Some("") => return None,
+            Some(s) => Some(s),
+            None => match item.win_accelerator.as_deref() {
+                Some("") => return None,
+                Some(s) => Some(s),
+                None => item.accelerator.as_deref(),
+            },
+        },
+    };
+    raw.filter(|s| !s.is_empty())
+        .map(|s| normalize_accelerator_for_os(s, os))
+}
+
+fn resolve_accelerator(item: &SpecItem) -> Option<String> {
+    resolve_accelerator_for_os(item, std::env::consts::OS)
 }
 
 fn append_items<'m, R: Runtime>(
@@ -562,8 +600,8 @@ fn append_items<'m, R: Runtime>(
                 .build(app)
             {
                 Ok(entry) => {
-                    if let Some(accel) = item.accelerator.as_deref() {
-                        let _ = entry.set_accelerator(Some(&normalize_accelerator(accel)));
+                    if let Some(accel) = resolve_accelerator(item) {
+                        let _ = entry.set_accelerator(Some(&accel));
                     }
                     parent = parent.item(&entry);
                 }
@@ -571,8 +609,8 @@ fn append_items<'m, R: Runtime>(
             }
         } else {
             let mut builder = MenuItemBuilder::with_id(id, label).enabled(enabled);
-            if let Some(accel) = item.accelerator.as_deref() {
-                builder = builder.accelerator(normalize_accelerator(accel));
+            if let Some(accel) = resolve_accelerator(item) {
+                builder = builder.accelerator(accel);
             }
             match builder.build(app) {
                 Ok(entry) => parent = parent.item(&entry),
@@ -970,8 +1008,8 @@ fn dump_items(app: &AppHandle, items: &[SpecItem], labels: &MenuLabels) -> Vec<V
                 continue;
             }
             let mut node = json!({ "type": "role", "role": role, "label": label_of(item, labels) });
-            if let Some(accel) = item.accelerator.as_deref() {
-                node["accel"] = json!(normalize_accelerator(accel));
+            if let Some(accel) = resolve_accelerator(item) {
+                node["accel"] = json!(accel);
             }
             out.push(node);
             continue;
@@ -996,8 +1034,8 @@ fn dump_items(app: &AppHandle, items: &[SpecItem], labels: &MenuLabels) -> Vec<V
         if is_check {
             node["checked"] = json!(item.checked.unwrap_or(false));
         }
-        if let Some(accel) = item.accelerator.as_deref() {
-            node["accel"] = json!(normalize_accelerator(accel));
+        if let Some(accel) = resolve_accelerator(item) {
+            node["accel"] = json!(accel);
         }
         if let Some(code) = click_code {
             node["clickCode"] = json!(code);
@@ -1273,59 +1311,128 @@ mod label_tests {
 mod accelerator_tests {
     use super::*;
 
+    fn find_by_id<'a>(items: &'a [SpecItem], id: &str) -> Option<&'a SpecItem> {
+        for item in items {
+            if item.id.as_deref() == Some(id) {
+                return Some(item);
+            }
+            if let Some(children) = item.submenu.as_deref() {
+                if let Some(found) = find_by_id(children, id) {
+                    return Some(found);
+                }
+            }
+        }
+        None
+    }
+
     #[test]
     fn keeps_macos_modifiers_off_windows() {
-        if !cfg!(target_os = "windows") {
-            assert_eq!(normalize_accelerator("CmdOrCtrl+Shift+F"), "CmdOrCtrl+Shift+F");
-            assert_eq!(normalize_accelerator("Command+K"), "Command+K");
+        assert_eq!(
+            normalize_accelerator_for_os("CmdOrCtrl+Shift+F", "macos"),
+            "CmdOrCtrl+Shift+F"
+        );
+        assert_eq!(
+            normalize_accelerator_for_os("Command+K", "macos"),
+            "Command+K"
+        );
+    }
+
+    #[test]
+    fn maps_apple_modifiers_to_ctrl_on_windows_and_linux() {
+        for os in ["windows", "linux"] {
+            assert_eq!(
+                normalize_accelerator_for_os("CmdOrCtrl+Shift+F", os),
+                "Ctrl+Shift+F"
+            );
+            assert_eq!(normalize_accelerator_for_os("Command+K", os), "Ctrl+K");
+            assert_eq!(normalize_accelerator_for_os("Cmd+Z", os), "Ctrl+Z");
+            // "CommandOrControl" 必须先于 "Command" 替换，否则会变成 "CtrlOrControl"
+            assert_eq!(
+                normalize_accelerator_for_os("CommandOrControl+P", os),
+                "Ctrl+P"
+            );
         }
     }
 
     #[test]
-    fn maps_apple_modifiers_to_ctrl_on_windows() {
-        if cfg!(target_os = "windows") {
-            assert_eq!(normalize_accelerator("CmdOrCtrl+Shift+F"), "Ctrl+Shift+F");
-            assert_eq!(normalize_accelerator("Command+K"), "Ctrl+K");
-            assert_eq!(normalize_accelerator("Cmd+Z"), "Ctrl+Z");
-        }
-    }
-
-    #[test]
-    fn replaces_longest_prefix_first() {
-        // "CommandOrControl" 必须先于 "Command" 替换，否则会变成 "CtrlOrControl"
-        if cfg!(target_os = "windows") {
-            assert_eq!(normalize_accelerator("CommandOrControl+P"), "Ctrl+P");
-        }
-    }
-
-    #[test]
-    fn no_apple_modifier_survives_in_menu_spec() {
-        // muda 在 Windows 上会把 Cmd/Command 解析成 META 并让整棵菜单构建失败
-        fn collect(items: &[SpecItem], out: &mut Vec<String>) {
+    fn no_apple_modifier_survives_in_menu_spec_on_win_or_linux() {
+        fn collect(items: &[SpecItem], os: &str, out: &mut Vec<String>) {
             for item in items {
-                if let Some(accel) = item.accelerator.as_deref() {
-                    out.push(accel.to_string());
+                if item.label.as_deref() == Some("ArborMark") && os != "macos" {
+                    continue;
+                }
+                if let Some(accel) = resolve_accelerator_for_os(item, os) {
+                    out.push(accel);
                 }
                 if let Some(children) = item.submenu.as_deref() {
-                    collect(children, out);
+                    collect(children, os, out);
                 }
             }
         }
 
-        let spec: serde_json::Value = serde_json::from_str(MENU_SPEC).expect("menu-spec.json 应可解析");
-        let items: Vec<SpecItem> = serde_json::from_value(spec).expect("符合 SpecItem 结构");
-        let mut accelerators = Vec::new();
-        collect(&items, &mut accelerators);
-        assert!(!accelerators.is_empty(), "菜单里应该存在加速键");
-
-        if cfg!(target_os = "windows") {
+        let items: Vec<SpecItem> = serde_json::from_str(MENU_SPEC).expect("menu-spec.json 应可解析");
+        for os in ["windows", "linux"] {
+            let mut accelerators = Vec::new();
+            collect(&items, os, &mut accelerators);
+            assert!(!accelerators.is_empty(), "{os} 菜单里应该存在加速键");
             let offenders: Vec<_> = accelerators
                 .iter()
-                .map(|accel| normalize_accelerator(accel))
-                .filter(|accel| accel.contains("Cmd") || accel.contains("Command"))
+                .filter(|accel| {
+                    accel.contains("Cmd")
+                        || accel.contains("Command")
+                        || accel.contains("Control")
+                })
                 .collect();
-            assert!(offenders.is_empty(), "Windows 上仍有 Apple 修饰键: {offenders:?}");
+            assert!(offenders.is_empty(), "{os} 上仍有非法修饰键: {offenders:?}");
         }
+    }
+
+    #[test]
+    fn matches_typora_platform_shortcuts() {
+        let items: Vec<SpecItem> = serde_json::from_str(MENU_SPEC).expect("menu-spec.json 应可解析");
+        let check = |id: &str, win: Option<&str>, linux: Option<&str>, mac: Option<&str>| {
+            let item = find_by_id(&items, id).unwrap_or_else(|| panic!("缺少菜单项 {id}"));
+            assert_eq!(
+                resolve_accelerator_for_os(item, "windows").as_deref(),
+                win,
+                "Windows 快捷键不匹配: {id}"
+            );
+            assert_eq!(
+                resolve_accelerator_for_os(item, "linux").as_deref(),
+                linux,
+                "Linux 快捷键不匹配: {id}"
+            );
+            assert_eq!(
+                resolve_accelerator_for_os(item, "macos").as_deref(),
+                mac,
+                "macOS 快捷键不匹配: {id}"
+            );
+        };
+
+        check("File→Open Quickly", Some("Ctrl+P"), Some("Ctrl+P"), Some("Shift+Command+O"));
+        check("File→Print", Some("Shift+Alt+P"), Some("Shift+Alt+P"), Some("Command+P"));
+        check("Edit→Redo", Some("Ctrl+Y"), Some("Ctrl+Y"), Some("Shift+Command+Z"));
+        check("Edit→Copy as Markdown", Some("Ctrl+Shift+C"), Some("Ctrl+Shift+C"), Some("CmdOrCtrl+Shift+C"));
+        check("Edit→Emoji and Symbols", Some("Super+."), None, Some("Control+Command+Space"));
+        check("Edit→Find Next", Some("F3"), Some("F3"), Some("Command+G"));
+        check("Edit→Find Previous", Some("Shift+F3"), Some("Shift+F3"), Some("Shift+Command+G"));
+        check("Paragraph→Table→Insert Table", Some("Ctrl+T"), Some("Ctrl+T"), Some("Command+Alt+T"));
+        check("Paragraph→Code Fences", Some("Ctrl+Shift+K"), Some("Ctrl+Shift+K"), Some("Command+Alt+C"));
+        check("Paragraph→Math Block", Some("Ctrl+Shift+M"), Some("Ctrl+Shift+M"), Some("Command+Alt+B"));
+        check("Paragraph→Quote", Some("Ctrl+Shift+Q"), Some("Ctrl+Shift+Q"), Some("Command+Alt+Q"));
+        check("Paragraph→Ordered List", Some("Ctrl+Shift+["), Some("Ctrl+Shift+["), Some("Command+Alt+O"));
+        check("Paragraph→Unordered List", Some("Ctrl+Shift+]"), Some("Ctrl+Shift+]"), Some("Command+Alt+U"));
+        check("Paragraph→Task List", Some("Ctrl+Shift+X"), Some("Ctrl+Shift+X"), Some("Command+Alt+X"));
+        check("Format→Code", Some("Ctrl+Shift+`"), Some("Ctrl+Shift+`"), Some("CmdOrCtrl+Shift+`"));
+        check("Format→Strike", Some("Alt+Shift+5"), Some("Alt+Shift+5"), Some("Control+Shift+`"));
+        check("Format→Image→Insert Image", Some("Ctrl+Shift+I"), Some("Ctrl+Shift+I"), Some("Control+Command+I"));
+        check("View→Outline", Some("Ctrl+Shift+1"), Some("Ctrl+Shift+1"), Some("Control+Command+1"));
+        check("View→Articles", Some("Ctrl+Shift+2"), Some("Ctrl+Shift+2"), Some("Control+Command+2"));
+        check("View→File Tree", Some("Ctrl+Shift+3"), Some("Ctrl+Shift+3"), Some("Control+Command+3"));
+        check("View→Actual Size", Some("Ctrl+Shift+0"), Some("Ctrl+Shift+0"), Some("CmdOrCtrl+Shift+0"));
+        check("View→Zoom In", Some("Ctrl+Shift+="), Some("Ctrl+Shift+="), Some("CmdOrCtrl+Shift+="));
+        check("View→Zoom Out", Some("Ctrl+Shift+-"), Some("Ctrl+Shift+-"), Some("CmdOrCtrl+Shift+-"));
+        check("View→Toggle DevTools", Some("Shift+F12"), Some("Shift+F12"), None);
     }
 }
 
